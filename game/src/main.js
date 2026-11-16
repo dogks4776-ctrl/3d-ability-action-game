@@ -1,8 +1,14 @@
 import './style.css'
 import { Engine } from './core/Engine.js'
+import { FollowCamera } from './core/FollowCamera.js'
+import { Input } from './core/Input.js'
+import { Player } from './player/Player.js'
 import { Stage } from './world/Stage.js'
 
 const container = document.querySelector('#app')
+
+// ?orbit を付けて開くと、STEP 3-3 の周回カメラで表示する
+const orbitMode = new URLSearchParams(location.search).has('orbit')
 
 function showFatal(message) {
   const el = document.createElement('div')
@@ -12,8 +18,8 @@ function showFatal(message) {
 }
 
 /**
- * 仮のカメラ演出: ステージをゆっくり周回して、描画ループとライトの確認ができるようにする。
- * プレイヤー用のカメラを作るときに、この関数ごと置き換える。
+ * 周回カメラ(STEP 3-3 の動きそのまま): ステージをゆっくり回って、描画ループとライトの確認ができる。
+ * ?orbit のときだけ使う。
  */
 function setupIdleCamera(engine) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -33,11 +39,31 @@ try {
     maxAnisotropy: engine.renderer.capabilities.getMaxAnisotropy(),
   })
   engine.onUpdate((dt, elapsed) => stage.update(dt, elapsed))
-  setupIdleCamera(engine)
+
+  const input = new Input()
+  const player = new Player()
+  engine.scene.add(player.object)
+
+  const followCam = orbitMode ? null : new FollowCamera(engine.camera)
+  // 移動の基準になるカメラの向き。周回カメラのときは、カメラの位置から求める。
+  const cameraYaw = () =>
+    followCam ? followCam.yaw : Math.atan2(engine.camera.position.x, engine.camera.position.z)
+
+  engine.onUpdate((dt) => {
+    input.update()
+    if (input.consumeReset()) {
+      player.reset()
+      if (followCam) followCam.snap()
+    }
+    player.update(dt, input, cameraYaw())
+    if (followCam) followCam.update(dt, player.position)
+  })
+
+  if (orbitMode) setupIdleCamera(engine)
   engine.start()
 
   // 開発中のみ: ブラウザのコンソールから触れるようにする
-  if (import.meta.env.DEV) window.game = { engine, stage }
+  if (import.meta.env.DEV) window.game = { engine, stage, player, input, followCam }
 } catch (err) {
   console.error(err)
   showFatal('3D表示を開始できませんでした。WebGLに対応したブラウザで開いてください。')

@@ -1,66 +1,59 @@
 # DEVELOPMENT PROGRESS
 
 ## Project Status
-Current phase: Pre-development setup
-Overall status: Planning and environment preparation
+Current phase: STEP 3 (initial 3D scene and player)
+Overall status: 3D stage done (user-verified); player + keyboard + follow camera code written (3-4a), browser behavior not yet confirmed.
 
 ## Completed
-- [x] GitHub repository created.
-- [x] Repository visibility set to Private.
-- [x] README.md created.
-- [x] PROJECT_MASTER.md created.
-- [x] AI_RULES.md created.
-- [x] HANDOFF.md created.
-- [x] Vite (Vanilla JS) project created in game/; Three.js 0.187.0 and Rapier 0.21.0 installed (per user; Vite dev server startup confirmed by user).
+- [x] GitHub repository created; visibility Private.
+- [x] README.md, PROJECT_MASTER.md, AI_RULES.md, HANDOFF.md created.
+- [x] Vite (Vanilla JS) project in game/; Three.js 0.187.0 and Rapier 0.21.0 installed (per user; dev server startup confirmed by user).
+- [x] STEP 3-3: initial 3D screen. User-verified in a browser (2026-11-16): camera rotation and grey boxes display, PC and phone widths display, `npm run build` succeeds.
 
-## STEP 3-3: Initial 3D screen (2026-11-16)
-Implemented (code written):
-- game/src/core/Engine.js: renderer, scene, camera, animation loop, resize handling, pixel-ratio cap.
-- game/src/world/Stage.js: large ground (procedural grid texture), HemisphereLight, DirectionalLight with shadows, fog, 14 placeholder landmark boxes.
-- game/src/main.js: entry point, temporary slow orbiting camera.
-- game/src/style.css, game/index.html: full-screen layout (template styles replaced).
+## STEP 3-3: Initial 3D screen
+- game/src/core/Engine.js: renderer, scene, camera, loop, resize, pixel-ratio cap.
+- game/src/world/Stage.js: 1000 m ground (grid texture), HemisphereLight, DirectionalLight with shadows, fog, 14 placeholder boxes.
+- game/src/main.js, style.css, index.html: full-screen layout.
 
-Verified: syntax check; logic test with a stubbed `three` (loop, resize, portrait FOV, dispose).
-NOT verified: actual rendering in a browser (Three.js could not be installed in the AI environment), PC / iPad / iPhone behavior, performance.
+## STEP 3-4a: Player, keyboard, follow camera (2026-11-16) - code written, NOT browser-verified
+Implemented:
+- game/src/player/Player.js: movement, jump, dash, bounds, state (config values in PLAYER_CONFIG).
+- game/src/player/PlaceholderModel.js: red box with orange rim (swappable via player.setModel).
+- game/src/core/Input.js: keyboard only. WASD/arrows, Shift = dash, Space = jump, R = reset (Ctrl/Cmd+R ignored).
+- game/src/core/FollowCamera.js: third-person follow camera (yaw/pitch exposed for later look control).
+- game/src/main.js: wiring. `?orbit` keeps the STEP 3-3 orbit camera.
+- Engine.js, Stage.js, package.json, package-lock.json unchanged.
 
-Not implemented (by design): player, enemies, abilities, combat, physics (Rapier is installed but unused).
+Verified (AI environment, stubbed `three`): syntax of all files; direction/speed (walk 6, dash 14 m/s), diagonal not faster, jump arc and landing, state changes, bounds at 480 m, reset, camera follow and snap, blur clears keys, ?orbit behavior.
+NOT verified: real browser rendering and operation, how the player looks, key feel, performance, iPad/phone.
 
-## Current Development Phase
-Phase 0: Project setup and technical planning.
-
-No playable game implementation has started yet.
+Not implemented (by design for 3-4a): mouse look (3-4b), touch controls and on-screen buttons (3-4c), collision with the landmark boxes, "R = Reset" on-screen label, trail ribbon, flight, abilities, enemies, combat, Rapier physics.
 
 ## Pending Tasks
-- [ ] Create HANDOFF.md.
-- [ ] Evaluate and finalize the 3D engine.
-- [ ] Finalize the physics library.
-- [ ] Establish the browser-based development environment.
-- [ ] Create the initial playable 3D scene.
-- [ ] Implement player movement and camera controls.
+- [ ] Confirm STEP 3-4a in a browser (user).
+- [ ] STEP 3-4b: mouse camera look (after approval).
+- [ ] STEP 3-4c: touch controls for phone/iPad (after approval).
+- [ ] Rapier physics and collision.
 - [ ] Implement physics-based object manipulation.
 - [ ] Develop supernatural abilities.
 - [ ] Develop combat and enemy AI.
 - [ ] Implement destruction and visual effects.
-- [ ] Optimize for iPad, smartphones, and PC.
+- [ ] Optimize for iPad, smartphones, and PC (quality tiers).
 
 ## Current Technical Decisions
-- Primary development device: iPad.
-- Implementation AI: Claude Free.
-- Planning and review AI: ChatGPT Free.
-- Source control: GitHub.
-- Target platforms: iPad, iPhone, smartphones, and PC.
-- Budget: Free tools and services preferred.
-- Final 3D engine: Not yet finalized.
-- Physics library: Not yet finalized.
+- Primary development device: iPad. Source control: GitHub. Budget: free tools preferred.
+- 3D engine: Three.js 0.187.0. Physics: Rapier 0.21.0 (installed, not used yet). Build: Vite, Vanilla JS, ES modules.
+- Work branch: claude/step-3-3-initial-3d-screen; not merged into main.
+- Player logic (Player.js) is independent of rendering and of Rapier; the model is swappable.
 
 ## Known Limitations
-- Claude Free usage limits apply.
-- ChatGPT Free usage limits apply.
+- Claude Free usage limits apply. ChatGPT Free usage limits apply.
+- Three.js is not installed in the AI environment, so browser rendering cannot be tested there.
 - Mobile browser performance must be considered.
 - All platform compatibility claims require actual testing.
 
 ## Current Next Action
-Create HANDOFF.md, then finalize the technical architecture before starting implementation.
+User checks STEP 3-4a in a browser and approves before 3-4b.
 
 ## Progress Reporting Rules
 Only mark tasks complete after implementation or setup has actually been verified.

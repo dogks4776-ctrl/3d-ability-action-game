@@ -8,8 +8,9 @@ GitHub repository: 3d-ability-action-game
 Main branch: main
 
 ## Current Status
-The project is in the preparation phase.
-No playable game implementation has started.
+Early development (STEP 3). A 3D stage exists and the player (red placeholder box) can move with the keyboard.
+No abilities, enemies, combat, physics or touch/mouse controls yet.
+Work branch: claude/step-3-3-initial-3d-screen (not merged into main; do not merge unless the user asks).
 
 ## Documentation
 - PROJECT_MASTER.md: Complete project vision and specifications.
@@ -38,10 +39,9 @@ No playable game implementation has started.
 10. Ask the user before making major changes to the agreed direction.
 
 ## Immediate Next Steps
-1. Finalize the 3D engine and physics library.
-2. Establish a free browser-based development environment compatible with iPad.
-3. Verify that the development environment can run a basic 3D scene.
-4. Begin incremental game implementation.
+1. User checks STEP 3-4a in a browser (cd game && npm run dev; also ?orbit) and reports.
+2. After the user's approval only: STEP 3-4b (mouse camera look), then 3-4c (touch: virtual stick, look drag, jump/dash buttons).
+3. Later: Rapier physics/collision, effects, abilities (see PROJECT_MASTER.md and the reference-video plan).
 
 ## Handoff Update Rules
 At the end of each meaningful development session:
@@ -55,10 +55,15 @@ At the end of each meaningful development session:
 Keep this document short and factual.
 
 ## Last Handoff Status
-Phase: STEP 3-3 (initial 3D screen) code written
-Playable build: Not started (only an empty 3D stage)
+Phase: STEP 3-4a (player + keyboard + follow camera) code written
+Playable build: keyboard-only movement on an empty stage (browser behavior of 3-4a NOT yet confirmed)
 Stack: Vite + Vanilla JS in game/, Three.js 0.187.0, Rapier 0.21.0 (installed, unused so far)
-Modified files: game/index.html, game/src/main.js, game/src/style.css, new game/src/core/Engine.js, new game/src/world/Stage.js
-Verified: syntax and stubbed logic test only. Browser rendering and device tests (PC/iPad/iPhone) are NOT done.
-Known: game/src/counter.js and src/assets/* are unused Vite template leftovers (kept, not deleted).
-Next task: user confirms the screen in a browser (cd game && npm run dev), then the next step.
+
+STEP 3-3 (user-verified in a browser): camera rotation and grey boxes display; PC and phone widths display; npm run build succeeded.
+
+STEP 3-4a files: new core/Input.js, core/FollowCamera.js, player/Player.js, player/PlaceholderModel.js; changed main.js. Unchanged: Engine.js, Stage.js, package.json, package-lock.json.
+Controls: WASD/arrows move, Shift dash, Space jump, R reset. ?orbit restores the 3-3 orbit camera. Camera yaw is fixed (no look control until 3-4b). No collision with landmark boxes (by plan).
+Verified (AI, stubbed three): syntax; movement direction/speeds, jump arc, state changes, bounds, reset, follow camera, ?orbit behavior.
+NOT verified: real browser rendering, key feel, how the red box looks, performance, iPad/phone behavior.
+Known: game/src/counter.js and src/assets/* are unused Vite template leftovers (kept, not deleted). The "R = Reset" on-screen label from the plan is not added yet.
+Next task: user confirms 3-4a in a browser and approves; then 3-4b only if approved.
