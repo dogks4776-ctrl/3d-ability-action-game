@@ -55,7 +55,10 @@ At the end of each meaningful development session:
 Keep this document short and factual.
 
 ## Last Handoff Status
-Phase: Preparation
-Playable build: Not started
-Last completed task: Initial GitHub documentation setup
-Next task: Finalize the technical architecture.
+Phase: STEP 3-3 (initial 3D screen) code written
+Playable build: Not started (only an empty 3D stage)
+Stack: Vite + Vanilla JS in game/, Three.js 0.187.0, Rapier 0.21.0 (installed, unused so far)
+Modified files: game/index.html, game/src/main.js, game/src/style.css, new game/src/core/Engine.js, new game/src/world/Stage.js
+Verified: syntax and stubbed logic test only. Browser rendering and device tests (PC/iPad/iPhone) are NOT done.
+Known: game/src/counter.js and src/assets/* are unused Vite template leftovers (kept, not deleted).
+Next task: user confirms the screen in a browser (cd game && npm run dev), then the next step.

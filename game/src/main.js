@@ -1,60 +1,44 @@
 import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
+import { Engine } from './core/Engine.js'
+import { Stage } from './world/Stage.js'
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const container = document.querySelector('#app')
 
-<div class="ticks"></div>
+function showFatal(message) {
+  const el = document.createElement('div')
+  el.className = 'fatal'
+  el.textContent = message
+  container.appendChild(el)
+}
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+/**
+ * 仮のカメラ演出: ステージをゆっくり周回して、描画ループとライトの確認ができるようにする。
+ * プレイヤー用のカメラを作るときに、この関数ごと置き換える。
+ */
+function setupIdleCamera(engine) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const radius = 24
+  const height = 8
+  const speed = reduce ? 0 : 0.07 // rad/秒
+  engine.onUpdate((dt, elapsed) => {
+    const a = 0.6 + elapsed * speed
+    engine.camera.position.set(Math.sin(a) * radius, height, Math.cos(a) * radius)
+    engine.camera.lookAt(0, 3, 0)
+  })
+}
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+try {
+  const engine = new Engine(container)
+  const stage = new Stage(engine.scene, {
+    maxAnisotropy: engine.renderer.capabilities.getMaxAnisotropy(),
+  })
+  engine.onUpdate((dt, elapsed) => stage.update(dt, elapsed))
+  setupIdleCamera(engine)
+  engine.start()
 
-setupCounter(document.querySelector('#counter'))
+  // 開発中のみ: ブラウザのコンソールから触れるようにする
+  if (import.meta.env.DEV) window.game = { engine, stage }
+} catch (err) {
+  console.error(err)
+  showFatal('3D表示を開始できませんでした。WebGLに対応したブラウザで開いてください。')
+}

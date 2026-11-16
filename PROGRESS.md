@@ -10,6 +10,20 @@ Overall status: Planning and environment preparation
 - [x] README.md created.
 - [x] PROJECT_MASTER.md created.
 - [x] AI_RULES.md created.
+- [x] HANDOFF.md created.
+- [x] Vite (Vanilla JS) project created in game/; Three.js 0.187.0 and Rapier 0.21.0 installed (per user; Vite dev server startup confirmed by user).
+
+## STEP 3-3: Initial 3D screen (2026-11-16)
+Implemented (code written):
+- game/src/core/Engine.js: renderer, scene, camera, animation loop, resize handling, pixel-ratio cap.
+- game/src/world/Stage.js: large ground (procedural grid texture), HemisphereLight, DirectionalLight with shadows, fog, 14 placeholder landmark boxes.
+- game/src/main.js: entry point, temporary slow orbiting camera.
+- game/src/style.css, game/index.html: full-screen layout (template styles replaced).
+
+Verified: syntax check; logic test with a stubbed `three` (loop, resize, portrait FOV, dispose).
+NOT verified: actual rendering in a browser (Three.js could not be installed in the AI environment), PC / iPad / iPhone behavior, performance.
+
+Not implemented (by design): player, enemies, abilities, combat, physics (Rapier is installed but unused).
 
 ## Current Development Phase
 Phase 0: Project setup and technical planning.
