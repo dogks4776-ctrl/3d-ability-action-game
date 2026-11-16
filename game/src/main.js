@@ -17,6 +17,15 @@ function showFatal(message) {
   container.appendChild(el)
 }
 
+/** 操作の案内(マウスで視点を動かせる端末向け)。カーソルを固定している間は隠す。 */
+function createHint() {
+  const el = document.createElement('div')
+  el.className = 'hint'
+  el.textContent = 'クリックで視点操作(Escで解除) / WASD 移動 / Shift ダッシュ / Space ジャンプ / R リセット'
+  container.appendChild(el)
+  return el
+}
+
 /**
  * 周回カメラ(STEP 3-3 の動きそのまま): ステージをゆっくり回って、描画ループとライトの確認ができる。
  * ?orbit のときだけ使う。
@@ -40,23 +49,30 @@ try {
   })
   engine.onUpdate((dt, elapsed) => stage.update(dt, elapsed))
 
-  const input = new Input()
+  // マウス視点は追従カメラのときだけ有効(?orbit では、3-3 と同じくマウスに反応しない)
+  const input = new Input({ canvas: engine.renderer.domElement, mouseLook: !orbitMode })
   const player = new Player()
   engine.scene.add(player.object)
 
   const followCam = orbitMode ? null : new FollowCamera(engine.camera)
+  const hint = followCam ? createHint() : null
   // 移動の基準になるカメラの向き。周回カメラのときは、カメラの位置から求める。
   const cameraYaw = () =>
     followCam ? followCam.yaw : Math.atan2(engine.camera.position.x, engine.camera.position.z)
 
   engine.onUpdate((dt) => {
     input.update()
+    if (followCam) {
+      const look = input.consumeLook()
+      followCam.rotate(look.x, look.y)
+    }
     if (input.consumeReset()) {
       player.reset()
-      if (followCam) followCam.snap()
+      if (followCam) followCam.resetView()
     }
     player.update(dt, input, cameraYaw())
     if (followCam) followCam.update(dt, player.position)
+    if (hint && hint.hidden !== input.locked) hint.hidden = input.locked // 視点操作中は案内を隠す
   })
 
   if (orbitMode) setupIdleCamera(engine)

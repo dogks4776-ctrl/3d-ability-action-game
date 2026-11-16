@@ -56,3 +56,32 @@ body {
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   text-align: center;
 }
+
+/* 操作の案内(マウスで視点を動かせるとき、画面の下に小さく出す) */
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(11, 13, 20, 0.55);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+
+.hint[hidden] {
+  display: none;
+}
+
+/* タッチ端末ではマウスの案内を出さない(タッチ操作は STEP 3-4c で追加) */
+@media (pointer: coarse) {
+  .hint {
+    display: none;
+  }
+}
