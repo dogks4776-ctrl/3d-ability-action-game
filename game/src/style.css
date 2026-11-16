@@ -79,9 +79,91 @@ body {
   display: none;
 }
 
-/* タッチ端末ではマウスの案内を出さない(タッチ操作は STEP 3-4c で追加) */
+/* タッチ端末ではマウスの案内を出さない */
 @media (pointer: coarse) {
   .hint {
     display: none;
   }
+}
+
+/* ---- タッチ操作(スティックとボタン)。Input.js が作る要素 ---- */
+.touch-ui {
+  --stick: clamp(112px, 22vmin, 176px); /* スティックの大きさ */
+  --btn: clamp(60px, 12vmin, 92px); /* ボタンの大きさ */
+  /* 画面の端・ノッチ・ホームバーを避けた余白 */
+  --edge-l: max(20px, calc(env(safe-area-inset-left) + 16px));
+  --edge-r: max(20px, calc(env(safe-area-inset-right) + 16px));
+  --edge-b: max(20px, calc(env(safe-area-inset-bottom) + 16px));
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none; /* 画面のタッチは3D描画面が受け取る。ボタンだけ個別に受け取る */
+}
+
+/* 移動スティック: 普段は左下に表示し、画面の左半分を触るとその場所に移る */
+.touch-stick {
+  position: absolute;
+  left: var(--edge-l);
+  bottom: var(--edge-b);
+  width: var(--stick);
+  height: var(--stick);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+.touch-stick.active {
+  opacity: 1;
+  transition: none;
+}
+
+.touch-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  height: 42%;
+  margin: -21% 0 0 -21%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  will-change: transform;
+}
+
+.touch-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--btn);
+  height: var(--btn);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  color: var(--fg);
+  font-size: clamp(11px, 2.4vmin, 15px);
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-btn.down,
+.touch-btn.on {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+/* ジャンプは右下、ダッシュはその左隣 */
+.touch-jump {
+  right: var(--edge-r);
+  bottom: var(--edge-b);
+  width: calc(var(--btn) * 1.2);
+  height: calc(var(--btn) * 1.2);
+}
+
+.touch-dash {
+  right: calc(var(--edge-r) + var(--btn) * 1.2 + 14px);
+  bottom: var(--edge-b);
 }

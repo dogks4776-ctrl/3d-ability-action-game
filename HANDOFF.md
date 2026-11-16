@@ -39,8 +39,8 @@ Work branch: claude/step-3-3-initial-3d-screen (not merged into main; do not mer
 10. Ask the user before making major changes to the agreed direction.
 
 ## Immediate Next Steps
-1. User checks STEP 3-4b in a browser (cd game && npm run dev; also ?orbit) and runs npm run build, then reports.
-2. After the user's approval only: STEP 3-4c (touch: virtual stick, look drag, jump/dash buttons).
+1. User checks STEP 3-4b (PC) and 3-4c (iPad/phone; ?touch forces the touch UI on a PC; also ?orbit) and runs npm run build, then reports.
+2. Only after the user's approval: the next step (not defined yet; abilities, enemies, collision and Rapier are all still unstarted).
 3. Later: Rapier physics/collision, effects, abilities (see PROJECT_MASTER.md and the reference-video plan).
 
 ## Handoff Update Rules
@@ -55,16 +55,20 @@ At the end of each meaningful development session:
 Keep this document short and factual.
 
 ## Last Handoff Status
-Phase: STEP 3-4b (PC mouse look) code written
-Playable build: keyboard movement + mouse look on an empty stage (3-4b browser behavior NOT yet confirmed)
+Phase: STEP 3-4c (touch controls for iPad/phone) code written
+Playable build: keyboard + mouse look (PC) and touch stick/swipe/buttons (iPad/phone) on an empty stage (3-4b and 3-4c NOT yet confirmed on real browsers/devices)
 Stack: Vite + Vanilla JS in game/, Three.js 0.187.0, Rapier 0.21.0 (installed, unused so far)
 
 STEP 3-3 (user-verified in a browser): camera rotation and grey boxes display; PC and phone widths display; npm run build succeeded.
 STEP 3-4a: the user states it works normally (player, WASD/arrows, Shift dash, Space jump, R reset, follow camera).
 
+STEP 3-4c changed files: core/Input.js (touch), main.js (enables touch UI on touch devices; ?touch forces it), style.css (touch UI). Unchanged: FollowCamera.js, Player.js, PlaceholderModel.js, Engine.js, Stage.js, package.json, package-lock.json.
+Touch: left half = move stick (appears where touched; tilt = speed), right half swipe = look (same limits as the mouse), bottom-right Jump and Dash buttons (Dash = toggle, auto-off when the stick is released; DASH_BUTTON_MODE in Input.js switches to hold). Multi-touch via pointerId. Touch never requests pointer lock. ?orbit: stick/buttons move the player, swipes do not move the camera.
+Verified (AI): real Chromium touch emulation (layout at 6 sizes incl. iPad/iPhone, multi-touch, cancel, touch-action) and stubbed three wiring tests; 3-4a/3-4b checks re-run. NOT verified: npm run build/dev, real iPad/iPhone/Android, safe-area on notched devices, finger feel/sensitivity (TOUCH_LOOK_SCALE in Input.js).
+
 STEP 3-4b changed files: core/Input.js, core/FollowCamera.js, main.js, style.css (small on-screen guide). Unchanged: Player.js, PlaceholderModel.js, Engine.js, Stage.js, package.json, package-lock.json.
-Mouse look: click to lock the cursor, Esc releases; if the lock is unavailable, hold the left button and drag. Pitch limited to -0.3..1.35 rad. Movement is relative to the camera yaw. R also resets the view. ?orbit: no mouse look, no pointer lock, same as 3-3. Touch is not handled (3-4c).
+Mouse look: click to lock the cursor, Esc releases; if the lock is unavailable, hold the left button and drag. Pitch limited to -0.3..1.35 rad. Movement is relative to the camera yaw. R also resets the view. ?orbit: no mouse look, no pointer lock, same as 3-3.
 Verified (AI, stubbed three, fake events): syntax; import/export resolution; 30 mouse-look checks; all 3-4a checks re-run.
 NOT verified: npm run build / npm run dev (no node_modules in the AI environment), real pointer lock in browsers, mouse feel and sensitivity (constant `sensitivity` in FollowCamera), iPad/phone.
 Known: game/src/counter.js and src/assets/* are unused Vite template leftovers (kept, not deleted). No camera collision, no collision with the landmark boxes.
-Next task: user checks 3-4b in a browser and runs npm run build; 3-4c only after approval.
+Next task: user checks 3-4b/3-4c on real browsers/devices and runs npm run build; nothing further is started without approval.

@@ -8,7 +8,11 @@ import { Stage } from './world/Stage.js'
 const container = document.querySelector('#app')
 
 // ?orbit を付けて開くと、STEP 3-3 の周回カメラで表示する
-const orbitMode = new URLSearchParams(location.search).has('orbit')
+const params = new URLSearchParams(location.search)
+const orbitMode = params.has('orbit')
+// タッチ端末ではスティックとボタンを出す。PCで試すときは ?touch を付ける(マウスでもタッチ操作の確認ができる)
+const forceTouch = params.has('touch')
+const isTouchDevice = forceTouch || (navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches)
 
 function showFatal(message) {
   const el = document.createElement('div')
@@ -49,13 +53,19 @@ try {
   })
   engine.onUpdate((dt, elapsed) => stage.update(dt, elapsed))
 
-  // マウス視点は追従カメラのときだけ有効(?orbit では、3-3 と同じくマウスに反応しない)
-  const input = new Input({ canvas: engine.renderer.domElement, mouseLook: !orbitMode })
+  // 視点操作(マウス・タッチのスワイプ)は追従カメラのときだけ有効(?orbit では、3-3 と同じく視点に反応しない)
+  const input = new Input({
+    canvas: engine.renderer.domElement,
+    mouseLook: !orbitMode,
+    touch: isTouchDevice,
+    forceTouch,
+    uiParent: container,
+  })
   const player = new Player()
   engine.scene.add(player.object)
 
   const followCam = orbitMode ? null : new FollowCamera(engine.camera)
-  const hint = followCam ? createHint() : null
+  const hint = followCam && !isTouchDevice ? createHint() : null // 案内はマウス向け(タッチ端末では出さない)
   // 移動の基準になるカメラの向き。周回カメラのときは、カメラの位置から求める。
   const cameraYaw = () =>
     followCam ? followCam.yaw : Math.atan2(engine.camera.position.x, engine.camera.position.z)
