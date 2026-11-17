@@ -1,7 +1,7 @@
 # DEVELOPMENT PROGRESS
 
 ## Project Status
-Current phase: STEP 3 (initial 3D scene and player)
+Current phase: STEP 3-5 (collision), stage 3-5a done; 3-5b..3-5e wait for approval
 Overall status: 3D stage done (user-verified). Player, keyboard and follow camera (3-4a): the user states it works normally. Mouse look (3-4b) and touch controls (3-4c): code written; real-device behavior not yet confirmed.
 
 ## Completed
@@ -14,6 +14,14 @@ Overall status: 3D stage done (user-verified). Player, keyboard and follow camer
 - game/src/core/Engine.js: renderer, scene, camera, loop, resize, pixel-ratio cap.
 - game/src/world/Stage.js: 1000 m ground (grid texture), HemisphereLight, DirectionalLight with shadows, fog, 14 placeholder boxes.
 - game/src/main.js, style.css, index.html: full-screen layout.
+
+## STEP 3-5a: Physics foundation (2026-11-17) - code written, NOT run with real Rapier
+Implemented:
+- game/src/core/Physics.js (new): Rapier World (gravity -28, same as Player), fixed 1/60 s step with accumulator (max 5 steps per frame, extra lag dropped). Rapier is loaded by dynamic import; `createPhysics()` returns null on failure so the game keeps running without physics. No Three.js dependency.
+- game/src/main.js: after `engine.start()`, `createPhysics().then(...)` registers `physics.update(dt)`. The game starts without waiting. DEV: `window.game.physics`.
+- Nothing uses physics yet: Player, Stage, camera, input are unchanged (movement is identical to 3-4c). Colliders come in 3-5b, player movement in 3-5c.
+Verified (AI): syntax; 12 checks with a fake Rapier (fixed step at 60/30/144 fps, cap and drop, negative dt, dispose, load/init failure -> null). git shows only main.js and Physics.js changed.
+NOT verified: `npm run build` / `dev`, real Rapier 0.21.0 (WASM load in Vite, startup time on phones), real browser.
 
 ## STEP 3-4c: Touch controls for iPad / phone (2026-11-16) - code written, NOT verified on real devices
 Implemented:

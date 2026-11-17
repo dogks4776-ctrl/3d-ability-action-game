@@ -2,6 +2,7 @@ import './style.css'
 import { Engine } from './core/Engine.js'
 import { FollowCamera } from './core/FollowCamera.js'
 import { Input } from './core/Input.js'
+import { createPhysics } from './core/Physics.js'
 import { Player } from './player/Player.js'
 import { Stage } from './world/Stage.js'
 
@@ -90,6 +91,14 @@ try {
 
   // 開発中のみ: ブラウザのコンソールから触れるようにする
   if (import.meta.env.DEV) window.game = { engine, stage, player, input, followCam }
+
+  // 物理(Rapier)。読み込みを待たずにゲームを始め、準備できたら毎フレーム進める。
+  // 失敗したら null になり、判定なしで今までどおり動く。(3-5a では物理を使うものはまだない)
+  createPhysics().then((physics) => {
+    if (!physics) return
+    engine.onUpdate((dt) => physics.update(dt))
+    if (import.meta.env.DEV) window.game.physics = physics
+  })
 } catch (err) {
   console.error(err)
   showFatal('3D表示を開始できませんでした。WebGLに対応したブラウザで開いてください。')

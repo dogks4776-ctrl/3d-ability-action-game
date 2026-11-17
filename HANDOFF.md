@@ -55,6 +55,8 @@ At the end of each meaningful development session:
 Keep this document short and factual.
 
 ## Last Handoff Status
+STEP 3-5a (physics foundation): game/src/core/Physics.js (new) + main.js (loads Rapier after start; failure -> no physics). Unused by gameplay yet. Verified with fake Rapier only; real Rapier/build NOT verified. Plan: 3-5b static colliders + ?debug, 3-5c player capsule/character controller, 3-5d tuning/camera, 3-5e destruction hooks. Each stage waits for user approval. Stage.js landmark-dimension handoff and ?debug are approved; package files need prior permission.
+
 Phase: STEP 3-4c (touch controls for iPad/phone) code written
 Playable build: keyboard + mouse look (PC) and touch stick/swipe/buttons (iPad/phone) on an empty stage (3-4b and 3-4c NOT yet confirmed on real browsers/devices)
 Stack: Vite + Vanilla JS in game/, Three.js 0.187.0, Rapier 0.21.0 (installed, unused so far)
