@@ -181,3 +181,8 @@ body {
 .battle-action:active{transform:translateY(2px);background:linear-gradient(155deg,#65513b,#25253b)}.battle-action small{display:block;margin-top:3px;color:#d8c18f;font-size:10px}.spell-btn{border-color:#e58b5caa}.view-btn{min-width:78px;border-color:#82bfeaaa}
 .battle-message{position:absolute;top:19%;left:50%;transform:translate(-50%,-8px);padding:9px 18px;border:1px solid #e6c98b66;border-radius:30px;background:#111827d9;color:#f7dfaa;font-size:14px;letter-spacing:.08em;opacity:0;transition:opacity .18s,transform .18s;white-space:nowrap}.battle-message.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:600px){.battle-floor,.battle-enemy-count{padding:8px 10px;font-size:12px}.battle-status{width:42vw;padding:9px 10px}.battle-action{min-width:58px;min-height:56px;padding:7px 8px;font-size:12px}.battle-controls{gap:6px}.battle-message{top:15%;font-size:12px}.battle-floor small{font-size:10px}}
+
+/* Melee combo feedback */
+.battle-combo{position:absolute;right:max(22px,env(safe-area-inset-right));bottom:calc(max(22px,env(safe-area-inset-bottom)) + 92px);padding:7px 15px;border:1px solid #e9c77b99;border-radius:999px;background:linear-gradient(110deg,#30243bdc,#111827e8);color:#ffe2a0;font-size:14px;font-weight:800;letter-spacing:.16em;text-shadow:0 0 14px #ffbf65aa;opacity:0;transform:translateY(8px) scale(.92);transition:opacity .12s,transform .12s;pointer-events:none}
+.battle-combo.show{opacity:1;transform:translateY(0) scale(1)}
+@media(max-width:600px){.battle-combo{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 82px);font-size:12px}}
