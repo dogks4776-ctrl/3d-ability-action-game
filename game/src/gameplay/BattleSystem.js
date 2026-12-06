@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { InventorySystem } from './InventorySystem.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const mat = (color, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
@@ -29,6 +30,7 @@ export class BattleSystem {
     this.xpToNext = 100
     this.gold = 0
     this.floorCleared = false
+    this.inventory = new InventorySystem({ container })
     this._buildHUD()
     this._spawnEnemy(new THREE.Vector3(0, 0, -11))
     this._spawnEnemy(new THREE.Vector3(7, 0, -16))
@@ -240,6 +242,7 @@ export class BattleSystem {
       this.scene.remove(enemy.root)
       this._say('魔物を撃破！')
       this._grantRewards(25, 5)
+      this.inventory.addDrop('enemy')
       if (this.enemies.every((e) => !e.alive)) {
         this._say('1Fの守護者が目覚めた…！')
         this._spawnBoss()
@@ -316,6 +319,7 @@ export class BattleSystem {
       this.bossStatus.classList.remove('show')
       this.floorCleared = true
       this._grantRewards(250, 100)
+      this.inventory.addDrop('boss')
       this.hud.querySelector('.clear-xp').textContent = '+250'
       this.hud.querySelector('.clear-gold').textContent = '+100 G'
       this.clearOverlay.classList.add('show')
@@ -525,6 +529,7 @@ export class BattleSystem {
     this.canvas.removeEventListener('pointerdown', this._onPointer)
     clearTimeout(this._messageTimer)
     this.hud?.remove()
+    this.inventory?.dispose()
     for (const enemy of this.enemies) this.scene.remove(enemy.root)
     if (this.boss) this.scene.remove(this.boss.root)
     for (const p of this.projectiles) this.scene.remove(p.mesh)
