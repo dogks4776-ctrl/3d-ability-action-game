@@ -115,6 +115,32 @@ export class Player {
     this.vy -= c.gravity * dt
     this.position.x += this.vx * dt
     this.position.z += this.vz * dt
+
+    // 1F石造回廊の壁・柱との簡易キャラクター衝突。
+    // 壁の内側で移動を止め、柱は押し戻して通り抜けを防ぐ。
+    const room = { minX: -22.65, maxX: 22.65, minZ: -27.0, maxZ: 23.0 }
+    this.position.x = Math.max(room.minX, Math.min(room.maxX, this.position.x))
+    this.position.z = Math.max(room.minZ, Math.min(room.maxZ, this.position.z))
+    const pillarRadius = 1.28
+    for (const px of [-19.5, 19.5]) {
+      for (const pz of [-20, -8, 4, 16]) {
+        const ox = this.position.x - px
+        const oz = this.position.z - pz
+        const distance = Math.hypot(ox, oz)
+        if (distance < pillarRadius) {
+          if (distance > 0.0001) {
+            const push = (pillarRadius - distance) / distance
+            this.position.x += ox * push
+            this.position.z += oz * push
+          } else {
+            this.position.x += pillarRadius
+          }
+        }
+      }
+    }
+    this.position.x = Math.max(room.minX, Math.min(room.maxX, this.position.x))
+    this.position.z = Math.max(room.minZ, Math.min(room.maxZ, this.position.z))
+
     this.position.y += this.vy * dt
     if (this.position.y <= 0) {
       this.position.y = 0
