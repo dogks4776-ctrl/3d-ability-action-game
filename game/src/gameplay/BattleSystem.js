@@ -22,6 +22,8 @@ export class BattleSystem {
     this.spellCooldown = 0
     this.damageFlash = 0
     this.elapsed = 0
+    this.boss = null
+    this.bossSpawned = false
     this._buildHUD()
     this._spawnEnemy(new THREE.Vector3(0, 0, -11))
     this._spawnEnemy(new THREE.Vector3(7, 0, -16))
@@ -43,6 +45,7 @@ export class BattleSystem {
     hud.className = 'battle-hud'
     hud.innerHTML = `
       <div class="battle-top"><div class="battle-floor">魔法の塔 <b>1F</b><small>忘れられた石造回廊</small></div><div class="battle-enemy-count">魔物 <b class="enemy-count">3</b></div></div>
+      <div class="boss-status"><div class="boss-title">FLOOR GUARDIAN <b>石守の巨兵</b></div><div class="boss-bar"><i class="boss-fill"></i></div></div>
       <div class="battle-status"><div class="battle-bar-label">HP <b class="hp-value">100</b></div><div class="battle-bar"><i class="hp-fill"></i></div><div class="battle-bar-label mana-label">MP <b class="mp-value">100</b></div><div class="battle-bar mana"><i class="mp-fill"></i></div></div>
       <div class="battle-center"><span class="battle-crosshair">✦</span><span class="battle-target"></span></div>
       <div class="battle-combo" aria-live="polite"></div><div class="battle-controls"><button class="battle-action melee-btn">連撃 <small>J</small></button><button class="battle-action spell-btn">火球 <small>K</small></button><button class="battle-action view-btn">TPS / FPS <small>V</small></button></div>
@@ -56,6 +59,8 @@ export class BattleSystem {
     this.mpValue = hud.querySelector('.mp-value')
     this.enemyCount = hud.querySelector('.enemy-count')
     this.message = hud.querySelector('.battle-message')
+    this.bossStatus = hud.querySelector('.boss-status')
+    this.bossFill = hud.querySelector('.boss-fill')
     hud.querySelector('.melee-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.melee() })
     hud.querySelector('.spell-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.castSpell() })
     hud.querySelector('.view-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.onToggleView?.() })
@@ -208,9 +213,137 @@ export class BattleSystem {
       this._burst(enemy.root.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x8beaff, 1.5)
       this.scene.remove(enemy.root)
       this._say('魔物を撃破！')
-      if (this.enemies.every((e) => !e.alive)) this._say('1Fの魔物をすべて撃破！')
+      if (this.enemies.every((e) => !e.alive)) {
+        this._say('1Fの守護者が目覚めた…！')
+        this._spawnBoss()
+      }
     }
     this.enemyCount.textContent = String(this.enemies.filter((e) => e.alive).length)
+  }
+
+  _spawnBoss() {
+    if (this.bossSpawned) return
+    this.bossSpawned = true
+    const root = new THREE.Group()
+    root.position.set(0, 0, -17)
+    const armor = mat(0x45404f, 0.62, 0.38)
+    const dark = mat(0x201f2b, 0.8, 0.2)
+    const gold = new THREE.MeshStandardMaterial({ color: 0xc69a52, metalness: 0.72, roughness: 0.3, emissive: 0x5c3512, emissiveIntensity: 0.45 })
+    const core = new THREE.MeshStandardMaterial({ color: 0x7ceaff, emissive: 0x21b9ed, emissiveIntensity: 3.2, metalness: 0.2, roughness: 0.2 })
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.7, 3.25, 1.65), armor)
+    body.position.y = 3.25
+    body.castShadow = true
+    root.add(body)
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0, 1), dark)
+    head.position.y = 5.55
+    head.castShadow = true
+    root.add(head)
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.16, 0.12), core)
+    eye.position.set(0, 5.62, -0.91)
+    root.add(eye)
+    const chest = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 1), core)
+    chest.position.set(0, 3.45, -0.91)
+    root.add(chest)
+    const arms = []
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.9, 1.0), armor)
+      arm.position.set(side * 1.85, 3.25, 0)
+      arm.rotation.z = side * -0.12
+      arm.castShadow = true
+      root.add(arm)
+      arms.push(arm)
+      const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.72, 0), gold)
+      fist.position.set(side * 1.9, 1.65, -0.05)
+      root.add(fist)
+    }
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.65, 1.15), dark)
+      leg.position.set(side * 0.78, 0.85, 0)
+      leg.castShadow = true
+      root.add(leg)
+    }
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.09, 10, 40), gold)
+    crown.position.y = 6.3
+    crown.rotation.x = Math.PI / 2
+    root.add(crown)
+    this.scene.add(root)
+    this.boss = { root, body, arms, hp: 900, maxHp: 900, attackClock: 0, attackPhase: 'approach', windup: 0, hitFlash: 0, alive: true }
+    this.bossStatus.classList.add('show')
+    this.bossFill.style.width = '100%'
+    this._burst(root.position.clone().add(new THREE.Vector3(0, 2.5, 0)), 0x73ddff, 3.2)
+  }
+
+  _damageBoss(amount) {
+    const boss = this.boss
+    if (!boss?.alive) return
+    boss.hp = Math.max(0, boss.hp - amount)
+    boss.hitFlash = 0.13
+    boss.body.material.emissive.setHex(0x8b301c)
+    boss.body.material.emissiveIntensity = 1.8
+    this.bossFill.style.width = (boss.hp / boss.maxHp * 100) + '%'
+    this._burst(boss.root.position.clone().add(new THREE.Vector3(0, 3.3, -0.8)), 0x8beaff, 1.0)
+    if (boss.hp <= 0) {
+      boss.alive = false
+      this.scene.remove(boss.root)
+      this._burst(boss.root.position.clone().add(new THREE.Vector3(0, 3, 0)), 0xffd27a, 4.2)
+      this.bossStatus.classList.remove('show')
+      this._say('1F CLEAR！守護者を撃破！')
+    }
+  }
+
+  _updateBoss(dt) {
+    const boss = this.boss
+    if (!boss?.alive) return
+    boss.attackClock += dt
+    boss.hitFlash = Math.max(0, boss.hitFlash - dt)
+    if (boss.hitFlash <= 0) {
+      boss.body.material.emissive.setHex(0x000000)
+      boss.body.material.emissiveIntensity = 0
+    }
+    const dx = this.player.position.x - boss.root.position.x
+    const dz = this.player.position.z - boss.root.position.z
+    const distance = Math.hypot(dx, dz)
+    boss.root.rotation.y = Math.atan2(dx, dz)
+    if (boss.attackPhase === 'approach') {
+      if (distance > 5.1) {
+        boss.root.position.x += dx / Math.max(distance, 0.001) * 1.15 * dt
+        boss.root.position.z += dz / Math.max(distance, 0.001) * 1.15 * dt
+      } else {
+        boss.attackPhase = 'windup'
+        boss.attackClock = 0
+        this._say('守護者の大技！距離を取れ！')
+      }
+    } else if (boss.attackPhase === 'windup') {
+      const lift = Math.min(1, boss.attackClock / 0.85)
+      boss.arms[0].rotation.x = -lift * 1.25
+      boss.arms[1].rotation.x = -lift * 1.25
+      if (boss.attackClock >= 0.85) {
+        boss.attackPhase = 'slam'
+        boss.attackClock = 0
+        boss.arms.forEach((arm) => { arm.rotation.x = 0.45 })
+        const shock = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.14, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.95 }))
+        shock.rotation.x = Math.PI / 2
+        shock.position.copy(boss.root.position).add(new THREE.Vector3(0, 0.18, 0))
+        this.scene.add(shock)
+        this.effects.push({ mesh: shock, life: 0.65, max: 0.65, kind: 'slash' })
+        if (distance < 6.2) {
+          this.hp = Math.max(0, this.hp - 22)
+          this._updateBars()
+          this._say('守護者の衝撃波を受けた！')
+          if (this.hp <= 0) {
+            this.hp = 100
+            this.player.reset()
+            this._updateBars()
+            this._say('力尽きた… 回廊の入口に戻された')
+          }
+        }
+      }
+    } else if (boss.attackPhase === 'slam' && boss.attackClock > 1.25) {
+      boss.attackPhase = 'approach'
+      boss.attackClock = 0
+      boss.arms.forEach((arm) => { arm.rotation.x = 0 })
+    }
+    boss.root.position.y = Math.sin(this.elapsed * 1.8) * 0.045
   }
 
   _burst(position, color, size) {
@@ -300,6 +433,11 @@ export class BattleSystem {
           break
         }
       }
+      if (!hit && this.boss?.alive && p.mesh.position.distanceTo(this.boss.root.position.clone().add(new THREE.Vector3(0, 3.2, 0))) < 2.1) {
+        this._damageBoss(p.damage)
+        this._burst(p.mesh.position, 0xff9b45, 1.5)
+        hit = true
+      }
       if (hit || p.life <= 0) {
         this.scene.remove(p.mesh)
         p.mesh.geometry.dispose()
@@ -320,6 +458,7 @@ export class BattleSystem {
         this.effects.splice(i, 1)
       }
     }
+    this._updateBoss(dt)
     this._updateBars()
   }
 
@@ -329,6 +468,7 @@ export class BattleSystem {
     clearTimeout(this._messageTimer)
     this.hud?.remove()
     for (const enemy of this.enemies) this.scene.remove(enemy.root)
+    if (this.boss) this.scene.remove(this.boss.root)
     for (const p of this.projectiles) this.scene.remove(p.mesh)
     for (const fx of this.effects) this.scene.remove(fx.mesh)
   }
