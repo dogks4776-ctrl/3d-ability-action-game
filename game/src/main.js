@@ -58,11 +58,13 @@ try {
       viewYaw = followCam.yaw
       viewPitch = followCam.pitch
       viewMode = 'fps'
+      player.object.visible = false
     } else {
       followCam.yaw = viewYaw
       followCam.pitch = viewPitch
       followCam.snap()
       viewMode = 'tps'
+      player.object.visible = true
     }
     if (viewButton) viewButton.innerHTML = (viewMode === 'fps' ? 'FPS' : 'TPS') + ' <small>V</small>'
     battle._say(viewMode === 'fps' ? '一人称視点' : '三人称視点')
@@ -88,6 +90,7 @@ try {
       viewYaw = 0
       viewPitch = 0.05
       viewMode = 'tps'
+      player.object.visible = true
       if (viewButton) viewButton.innerHTML = 'TPS <small>V</small>'
     }
 
