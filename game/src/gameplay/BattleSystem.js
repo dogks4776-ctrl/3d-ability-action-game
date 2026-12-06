@@ -24,6 +24,11 @@ export class BattleSystem {
     this.elapsed = 0
     this.boss = null
     this.bossSpawned = false
+    this.level = 1
+    this.xp = 0
+    this.xpToNext = 100
+    this.gold = 0
+    this.floorCleared = false
     this._buildHUD()
     this._spawnEnemy(new THREE.Vector3(0, 0, -11))
     this._spawnEnemy(new THREE.Vector3(7, 0, -16))
@@ -45,6 +50,8 @@ export class BattleSystem {
     hud.className = 'battle-hud'
     hud.innerHTML = `
       <div class="battle-top"><div class="battle-floor">魔法の塔 <b>1F</b><small>忘れられた石造回廊</small></div><div class="battle-enemy-count">魔物 <b class="enemy-count">3</b></div></div>
+      <div class="progress-panel"><div class="progress-line"><b class="level-value">Lv.1</b><span class="gold-value">0 G</span></div><div class="xp-track"><i class="xp-fill"></i></div><div class="xp-label"><span>EXP</span><span class="xp-value">0 / 100</span></div></div>
+      <div class="clear-overlay"><div class="clear-card"><div class="clear-kicker">FLOOR 1 COMPLETE</div><h2>階層クリア！</h2><p>石守の巨兵を撃破した！</p><div class="clear-rewards"><span>獲得 EXP <b class="clear-xp">+250</b></span><span>獲得 GOLD <b class="clear-gold">+100 G</b></span></div><button class="clear-continue">報酬を受け取る</button></div></div>
       <div class="boss-status"><div class="boss-title">FLOOR GUARDIAN <b>石守の巨兵</b></div><div class="boss-bar"><i class="boss-fill"></i></div></div>
       <div class="battle-status"><div class="battle-bar-label">HP <b class="hp-value">100</b></div><div class="battle-bar"><i class="hp-fill"></i></div><div class="battle-bar-label mana-label">MP <b class="mp-value">100</b></div><div class="battle-bar mana"><i class="mp-fill"></i></div></div>
       <div class="battle-center"><span class="battle-crosshair">✦</span><span class="battle-target"></span></div>
@@ -61,6 +68,16 @@ export class BattleSystem {
     this.message = hud.querySelector('.battle-message')
     this.bossStatus = hud.querySelector('.boss-status')
     this.bossFill = hud.querySelector('.boss-fill')
+    this.levelValue = hud.querySelector('.level-value')
+    this.goldValue = hud.querySelector('.gold-value')
+    this.xpFill = hud.querySelector('.xp-fill')
+    this.xpValue = hud.querySelector('.xp-value')
+    this.clearOverlay = hud.querySelector('.clear-overlay')
+    hud.querySelector('.clear-continue').addEventListener('click', () => {
+      this.clearOverlay.classList.remove('show')
+      this._say('報酬を受け取った！次の階層は開発中')
+    })
+    this._updateProgress()
     hud.querySelector('.melee-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.melee() })
     hud.querySelector('.spell-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.castSpell() })
     hud.querySelector('.view-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.onToggleView?.() })
@@ -222,6 +239,7 @@ export class BattleSystem {
       this._burst(enemy.root.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x8beaff, 1.5)
       this.scene.remove(enemy.root)
       this._say('魔物を撃破！')
+      this._grantRewards(25, 5)
       if (this.enemies.every((e) => !e.alive)) {
         this._say('1Fの守護者が目覚めた…！')
         this._spawnBoss()
@@ -296,6 +314,11 @@ export class BattleSystem {
       this.scene.remove(boss.root)
       this._burst(boss.root.position.clone().add(new THREE.Vector3(0, 3, 0)), 0xffd27a, 4.2)
       this.bossStatus.classList.remove('show')
+      this.floorCleared = true
+      this._grantRewards(250, 100)
+      this.hud.querySelector('.clear-xp').textContent = '+250'
+      this.hud.querySelector('.clear-gold').textContent = '+100 G'
+      this.clearOverlay.classList.add('show')
       this._say('1F CLEAR！守護者を撃破！')
     }
   }
@@ -360,6 +383,32 @@ export class BattleSystem {
     mesh.position.copy(position)
     this.scene.add(mesh)
     this.effects.push({ mesh, life: 0.38, max: 0.38, kind: 'burst' })
+  }
+
+  _grantRewards(exp, gold) {
+    this.xp += exp
+    this.gold += gold
+    let leveled = false
+    while (this.xp >= this.xpToNext) {
+      this.xp -= this.xpToNext
+      this.level += 1
+      this.xpToNext = Math.floor(100 * Math.pow(this.level, 1.35))
+      this.maxHp += 12
+      this.maxMana += 8
+      this.hp = this.maxHp
+      this.mana = this.maxMana
+      leveled = true
+    }
+    this._updateProgress()
+    if (leveled) this._say(`レベルアップ！ Lv.${this.level}`)
+  }
+
+  _updateProgress() {
+    if (!this.xpFill) return
+    this.levelValue.textContent = `Lv.${this.level}`
+    this.goldValue.textContent = `${this.gold} G`
+    this.xpFill.style.width = `${Math.min(100, this.xp / this.xpToNext * 100)}%`
+    this.xpValue.textContent = `${this.xp} / ${this.xpToNext}`
   }
 
   _updateBars() {
