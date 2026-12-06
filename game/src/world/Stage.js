@@ -46,7 +46,7 @@ function makeGridTexture(maxAnisotropy) {
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(GROUND_SIZE / TILE_METERS, GROUND_SIZE / TILE_METERS)
+  tex.repeat.set(6, 7)
   tex.anisotropy = Math.min(8, maxAnisotropy)
   return tex
 }
@@ -101,7 +101,7 @@ export class Stage {
       roughness: 0.95,
       metalness: 0,
     })
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), mat)
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(48, 56), mat)
     this.ground.rotation.x = -Math.PI / 2
     this.ground.receiveShadow = true
     this.ground.name = 'Ground'
@@ -109,31 +109,56 @@ export class Stage {
   }
 
   _buildLandmarks() {
-    const r = rng(20261116)
-    const tones = [0x5d5a68, 0x6a6776, 0x777483, 0x504e5b]
-    this.landmarks = new THREE.Group()
-    this.landmarks.name = 'Landmarks'
-    const geo = new THREE.BoxGeometry(1, 1, 1)
-    this._landmarkMats = tones.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }))
-
-    for (let i = 0; i < 14; i++) {
-      const w = 2 + r() * 4
-      const d = 2 + r() * 4
-      const h = 3 + r() * 11
-      const angle = r() * Math.PI * 2
-      const dist = 14 + r() * 30 // 中央(将来のスポーン位置)は空けておく
-      const m = new THREE.Mesh(geo, this._landmarkMats[i % this._landmarkMats.length])
-      m.scale.set(w, h, d)
-      m.position.set(Math.cos(angle) * dist, h / 2, Math.sin(angle) * dist)
-      m.rotation.y = r() * Math.PI
-      m.castShadow = true
-      m.receiveShadow = true
-      this.landmarks.add(m)
+    // 1F: enclosed stone corridor with walls, vault ceiling, pillars and magic seal.
+    const stone = new THREE.MeshStandardMaterial({ color: 0x393744, roughness: 0.88, metalness: 0.08 })
+    const darkStone = new THREE.MeshStandardMaterial({ color: 0x242532, roughness: 0.92 })
+    const trim = new THREE.MeshStandardMaterial({ color: 0x89745b, roughness: 0.62, metalness: 0.28 })
+    const crystal = new THREE.MeshStandardMaterial({ color: 0x4ac7e8, emissive: 0x147b9c, emissiveIntensity: 1.8, roughness: 0.25 })
+    const addBox = (name, size, pos, material, cast = true) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material)
+      mesh.name = name
+      mesh.position.set(...pos)
+      mesh.castShadow = cast
+      mesh.receiveShadow = true
+      this.group.add(mesh)
+      return mesh
     }
-    this.group.add(this.landmarks)
+    addBox('FloorFoundation', [48.5, 0.7, 56.5], [0, -0.48, -2], darkStone, false)
+    addBox('VaultCeiling', [48, 1.2, 56], [0, 11.8, -2], darkStone, false)
+    addBox('RearWall', [48, 12, 1.2], [0, 5.5, -29.5], stone)
+    addBox('FrontWall', [48, 12, 1.2], [0, 5.5, 25.5], stone)
+    addBox('LeftWall', [1.2, 12, 56], [-24, 5.5, -2], stone)
+    addBox('RightWall', [1.2, 12, 56], [24, 5.5, -2], stone)
+    for (const y of [0.35, 3.2, 8.9, 11.1]) {
+      addBox('LeftWallTrim', [0.22, 0.22, 55], [-23.35, y, -2], trim, false)
+      addBox('RightWallTrim', [0.22, 0.22, 55], [23.35, y, -2], trim, false)
+      addBox('RearWallTrim', [47, 0.22, 0.22], [0, y, -28.8], trim, false)
+      addBox('FrontWallTrim', [47, 0.22, 0.22], [0, y, 24.8], trim, false)
+    }
+    for (const z of [-20, -8, 4, 16]) for (const x of [-19.5, 19.5]) {
+      addBox('PillarBase', [2.1, 0.65, 2.1], [x, 0.32, z], darkStone)
+      addBox('Pillar', [1.35, 8.8, 1.35], [x, 4.9, z], stone)
+      addBox('PillarCapital', [2.0, 0.65, 2.0], [x, 9.35, z], trim)
+    }
+    for (const z of [-20, -8, 4, 16]) for (const x of [-23.25, 23.25]) {
+      addBox('WallRune', [0.12, 2.4, 1.0], [x, 5.5, z], crystal, false)
+      const lamp = new THREE.PointLight(0x48c9f4, 2.2, 11)
+      lamp.position.set(x * 0.94, 6.0, z)
+      this.group.add(lamp)
+    }
+    for (const z of [-22, -10, 2, 14, 22]) addBox('CeilingBeam', [46, 0.55, 0.75], [0, 10.95, z], stone)
+    addBox('GateFrameLeft', [1.2, 7.5, 1.1], [-4.2, 3.75, -28.55], trim)
+    addBox('GateFrameRight', [1.2, 7.5, 1.1], [4.2, 3.75, -28.55], trim)
+    addBox('GateLintel', [9.5, 1.2, 1.1], [0, 7.5, -28.55], trim)
+    addBox('GateDarkness', [7.6, 6.3, 0.25], [0, 3.5, -28.0], darkStone, false)
+    const seal = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.12, 12, 48), crystal)
+    seal.position.set(0, 4.0, -27.75)
+    this.group.add(seal)
+    const sealLight = new THREE.PointLight(0x35bce9, 3.5, 16)
+    sealLight.position.set(0, 4.0, -25)
+    this.group.add(sealLight)
   }
 
-  /** 毎フレーム呼ばれる。今は動くものがないので何もしない。 */
   update(/* dt, elapsed */) {}
 
   dispose() {
