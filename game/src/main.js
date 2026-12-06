@@ -5,13 +5,11 @@ import { Input } from './core/Input.js'
 import { createPhysics } from './core/Physics.js'
 import { Player } from './player/Player.js'
 import { Stage } from './world/Stage.js'
+import { BattleSystem } from './gameplay/BattleSystem.js'
 
 const container = document.querySelector('#app')
-
-// ?orbit を付けて開くと、STEP 3-3 の周回カメラで表示する
 const params = new URLSearchParams(location.search)
 const orbitMode = params.has('orbit')
-// タッチ端末ではスティックとボタンを出す。PCで試すときは ?touch を付ける(マウスでもタッチ操作の確認ができる)
 const forceTouch = params.has('touch')
 const isTouchDevice = forceTouch || (navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches)
 
@@ -22,39 +20,17 @@ function showFatal(message) {
   container.appendChild(el)
 }
 
-/** 操作の案内(マウスで視点を動かせる端末向け)。カーソルを固定している間は隠す。 */
 function createHint() {
   const el = document.createElement('div')
   el.className = 'hint'
-  el.textContent = 'クリックで視点操作(Escで解除) / WASD 移動 / Shift ダッシュ / Space ジャンプ / R リセット'
+  el.textContent = 'クリックで視点操作 / WASD 移動 / J 斬撃 / K 火球 / V 視点切替 / Shift ダッシュ / Space ジャンプ'
   container.appendChild(el)
   return el
 }
 
-/**
- * 周回カメラ(STEP 3-3 の動きそのまま): ステージをゆっくり回って、描画ループとライトの確認ができる。
- * ?orbit のときだけ使う。
- */
-function setupIdleCamera(engine) {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const radius = 24
-  const height = 8
-  const speed = reduce ? 0 : 0.07 // rad/秒
-  engine.onUpdate((dt, elapsed) => {
-    const a = 0.6 + elapsed * speed
-    engine.camera.position.set(Math.sin(a) * radius, height, Math.cos(a) * radius)
-    engine.camera.lookAt(0, 3, 0)
-  })
-}
-
 try {
-  const engine = new Engine(container)
-  const stage = new Stage(engine.scene, {
-    maxAnisotropy: engine.renderer.capabilities.getMaxAnisotropy(),
-  })
-  engine.onUpdate((dt, elapsed) => stage.update(dt, elapsed))
-
-  // 視点操作(マウス・タッチのスワイプ)は追従カメラのときだけ有効(?orbit では、3-3 と同じく視点に反応しない)
+  const engine = new Engine(container, { baseFov: 68 })
+  const stage = new Stage(engine.scene, { maxAnisotropy: engine.renderer.capabilities.getMaxAnisotropy() })
   const input = new Input({
     canvas: engine.renderer.domElement,
     mouseLook: !orbitMode,
@@ -65,35 +41,80 @@ try {
   const player = new Player()
   engine.scene.add(player.object)
 
-  const followCam = orbitMode ? null : new FollowCamera(engine.camera)
-  const hint = followCam && !isTouchDevice ? createHint() : null // 案内はマウス向け(タッチ端末では出さない)
-  // 移動の基準になるカメラの向き。周回カメラのときは、カメラの位置から求める。
-  const cameraYaw = () =>
-    followCam ? followCam.yaw : Math.atan2(engine.camera.position.x, engine.camera.position.z)
+  const followCam = orbitMode ? null : new FollowCamera(engine.camera, { distance: 6.2, height: 1.65, pitch: 0.22 })
+  let viewMode = 'tps'
+  let viewYaw = 0
+  let viewPitch = 0.05
+  let viewButton = null
+  const hint = followCam && !isTouchDevice ? createHint() : null
+
+  const battle = new BattleSystem({ scene: engine.scene, player, container, canvas: engine.renderer.domElement })
+  battle.onToggleView = () => toggleView()
+  viewButton = container.querySelector('.view-btn')
+
+  function toggleView() {
+    if (!followCam) return
+    if (viewMode === 'tps') {
+      viewYaw = followCam.yaw
+      viewPitch = followCam.pitch
+      viewMode = 'fps'
+    } else {
+      followCam.yaw = viewYaw
+      followCam.pitch = viewPitch
+      followCam.snap()
+      viewMode = 'tps'
+    }
+    if (viewButton) viewButton.innerHTML = (viewMode === 'fps' ? 'FPS' : 'TPS') + ' <small>V</small>'
+    battle._say(viewMode === 'fps' ? '一人称視点' : '三人称視点')
+  }
+
+  const cameraYaw = () => viewMode === 'fps' ? viewYaw : (followCam ? followCam.yaw : 0)
 
   engine.onUpdate((dt) => {
     input.update()
-    if (followCam) {
-      const look = input.consumeLook()
+    const look = input.consumeLook()
+    if (viewMode === 'tps' && followCam) {
       followCam.rotate(look.x, look.y)
+      viewYaw = followCam.yaw
+      viewPitch = followCam.pitch
+    } else if (viewMode === 'fps') {
+      viewYaw -= look.x * 0.0022
+      viewPitch = Math.max(-1.15, Math.min(1.15, viewPitch + look.y * 0.0022))
     }
+
     if (input.consumeReset()) {
       player.reset()
       if (followCam) followCam.resetView()
+      viewYaw = 0
+      viewPitch = 0.05
+      viewMode = 'tps'
+      if (viewButton) viewButton.innerHTML = 'TPS <small>V</small>'
     }
+
+    if (input.keys?.has('KeyV') && !toggleView._held) {
+      toggleView._held = true
+      toggleView()
+    } else if (!input.keys?.has('KeyV')) {
+      toggleView._held = false
+    }
+
     player.update(dt, input, cameraYaw())
-    if (followCam) followCam.update(dt, player.position)
-    if (hint && hint.hidden !== input.locked) hint.hidden = input.locked // 視点操作中は案内を隠す
+    if (viewMode === 'tps' && followCam) {
+      followCam.update(dt, player.position)
+    } else if (viewMode === 'fps') {
+      const eye = player.position.clone().add(new (player.position.constructor)(0, 1.62, 0))
+      engine.camera.position.copy(eye)
+      const cp = Math.cos(viewPitch)
+      const direction = new (player.position.constructor)(Math.sin(viewYaw) * cp, Math.sin(viewPitch), -Math.cos(viewYaw) * cp)
+      engine.camera.lookAt(eye.clone().add(direction))
+    }
+    battle.update(dt)
+    if (hint && hint.hidden !== input.locked) hint.hidden = input.locked
   })
 
-  if (orbitMode) setupIdleCamera(engine)
   engine.start()
+  if (import.meta.env.DEV) window.game = { engine, stage, player, input, followCam, battle, get viewMode() { return viewMode } }
 
-  // 開発中のみ: ブラウザのコンソールから触れるようにする
-  if (import.meta.env.DEV) window.game = { engine, stage, player, input, followCam }
-
-  // 物理(Rapier)。読み込みを待たずにゲームを始め、準備できたら毎フレーム進める。
-  // 失敗したら null になり、判定なしで今までどおり動く。(3-5a では物理を使うものはまだない)
   createPhysics().then((physics) => {
     if (!physics) return
     engine.onUpdate((dt) => physics.update(dt))
