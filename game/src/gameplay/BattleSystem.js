@@ -153,6 +153,15 @@ export class BattleSystem {
         hits++
       }
     }
+    if (this.boss?.alive) {
+      const delta = this.boss.root.position.clone().sub(this.player.position)
+      const distance = delta.length()
+      delta.y = 0
+      if (distance <= 5.0 && delta.lengthSq() > 0 && forward.dot(delta.normalize()) > 0.05) {
+        this._damageBoss(comboDamage)
+        hits++
+      }
+    }
     this._slashEffect(this.comboStep)
     const comboLabel = this.hud.querySelector('.battle-combo')
     comboLabel.textContent = this.comboStep > 1 ? `COMBO x${this.comboStep}` : ' '
