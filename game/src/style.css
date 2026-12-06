@@ -210,3 +210,17 @@ body {
 .clear-continue{width:100%;min-height:48px;border:1px solid #f2d18b;border-radius:12px;background:linear-gradient(100deg,#a97538,#e2bd70);color:#211a14;font-size:14px;font-weight:900;letter-spacing:.08em}
 .clear-continue:active{transform:translateY(1px);filter:brightness(1.08)}
 @media(max-width:600px){.progress-panel{top:calc(max(72px,env(safe-area-inset-top) + 58px));width:38vw;padding:7px 9px}.clear-card{padding:23px 18px}.clear-card h2{font-size:26px}}
+
+/* Inventory and equipment panel */
+.inventory-toggle{position:absolute;right:max(18px,env(safe-area-inset-right));top:calc(max(18px,env(safe-area-inset-top)) + 62px);z-index:7;pointer-events:auto;padding:9px 13px;border:1px solid #c4a76b88;border-radius:10px;background:#151a2be8;color:#f5dfad;font:600 12px inherit;touch-action:manipulation}
+.inventory-panel{position:absolute;inset:0;z-index:12;display:grid;place-items:center;padding:18px;background:#060914c9;backdrop-filter:blur(9px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s}
+.inventory-panel.open{opacity:1;visibility:visible;pointer-events:auto}
+.inventory-card{width:min(520px,calc(100vw - 30px));max-height:min(650px,calc(100dvh - 36px));overflow:auto;padding:20px;border:1px solid #c4a76b99;border-radius:18px;background:linear-gradient(145deg,#252a3b,#101522);box-shadow:0 24px 90px #000a}
+.inventory-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;color:#f5dfad;font-weight:900;letter-spacing:.1em}
+.inventory-close{border:1px solid #ffffff33;border-radius:8px;padding:6px 11px;background:#ffffff12;color:#fff}
+.inventory-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.inventory-slot{min-height:88px;padding:9px 5px;border:1px solid #ffffff20;border-radius:11px;background:#090f1d99;text-align:center;color:#e8ecf7}
+.inventory-slot .item-icon{display:block;font-size:25px;margin-bottom:3px}.inventory-slot b{display:block;font-size:10px}.inventory-slot small{display:block;color:#c3c9d8;font-size:9px;margin-top:3px}
+.inventory-empty{grid-column:1/-1;padding:28px 10px;text-align:center;color:#aeb7ca;font-size:13px}
+.inventory-note{margin:13px 0 0;color:#b9c2d5;font-size:11px}
+@media(max-width:600px){.inventory-toggle{top:calc(max(18px,env(safe-area-inset-top)) + 58px);padding:7px 10px}.inventory-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
