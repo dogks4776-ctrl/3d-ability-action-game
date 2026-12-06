@@ -112,7 +112,6 @@ export class BattleSystem {
   melee() {
     if (this.attackCooldown > 0) return
     this.attackCooldown = 0.48
-    this.player.model?.root?.scale.set(1.08, 0.96, 1.08)
     const forward = new THREE.Vector3(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw))
     let hits = 0
     for (const enemy of this.enemies) {
