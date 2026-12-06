@@ -186,3 +186,12 @@ body {
 .battle-combo{position:absolute;right:max(22px,env(safe-area-inset-right));bottom:calc(max(22px,env(safe-area-inset-bottom)) + 92px);padding:7px 15px;border:1px solid #e9c77b99;border-radius:999px;background:linear-gradient(110deg,#30243bdc,#111827e8);color:#ffe2a0;font-size:14px;font-weight:800;letter-spacing:.16em;text-shadow:0 0 14px #ffbf65aa;opacity:0;transform:translateY(8px) scale(.92);transition:opacity .12s,transform .12s;pointer-events:none}
 .battle-combo.show{opacity:1;transform:translateY(0) scale(1)}
 @media(max-width:600px){.battle-combo{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 82px);font-size:12px}}
+
+/* First-floor guardian boss health display */
+.boss-status{position:absolute;top:calc(max(74px,env(safe-area-inset-top) + 58px));left:50%;width:min( min(560px, 72vw), calc(100vw - 36px));transform:translate(-50%,-8px);opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;text-align:center;z-index:5}
+.boss-status.show{opacity:1;transform:translate(-50%,0)}
+.boss-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;padding:0 5px;color:#d8e8f5;font-size:10px;font-weight:800;letter-spacing:.2em;text-shadow:0 2px 8px #000}
+.boss-title b{font-size:13px;letter-spacing:.12em;color:#ffe0a0}
+.boss-bar{height:11px;padding:2px;border:1px solid #d6b477aa;border-radius:99px;background:#10131bdc;box-shadow:0 3px 14px #0008}
+.boss-fill{display:block;width:100%;height:100%;border-radius:99px;background:linear-gradient(90deg,#a53c56,#ff9a62,#ffe0a0);box-shadow:0 0 12px #ff825b88;transition:width .18s}
+@media(max-width:600px){.boss-status{top:calc(max(66px,env(safe-area-inset-top) + 54px));width:calc(100vw - 34px)}.boss-title{font-size:9px}.boss-title b{font-size:11px}}
