@@ -78,12 +78,14 @@ export class BattleSystem {
       eye.position.set(x, 2.59, -0.405)
       root.add(eye)
     }
+    const arms = []
     for (const x of [-0.72, 0.72]) {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.05, 0.38), stone)
       arm.position.set(x, 1.58, 0)
       arm.rotation.z = x < 0 ? -0.12 : 0.12
       arm.castShadow = true
       root.add(arm)
+      arms.push(arm)
       const hand = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), dark)
       hand.position.set(x, 0.98, 0)
       root.add(hand)
@@ -98,8 +100,19 @@ export class BattleSystem {
     ring.rotation.x = Math.PI / 2
     ring.position.y = 0.06
     root.add(ring)
+
+    // 頭上に浮かぶ敵HPゲージ。カメラ方向へ向ける。
+    const healthGroup = new THREE.Group()
+    healthGroup.position.set(0, 3.25, 0)
+    const barBack = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.13), new THREE.MeshBasicMaterial({ color: 0x171923, side: THREE.DoubleSide }))
+    healthGroup.add(barBack)
+    const healthFill = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.065), new THREE.MeshBasicMaterial({ color: 0xff6878, side: THREE.DoubleSide }))
+    healthFill.position.z = 0.012
+    healthGroup.add(healthFill)
+    root.add(healthGroup)
+
     this.scene.add(root)
-    this.enemies.push({ root, hp: 100, maxHp: 100, hitCooldown: 0, attackClock: 0, phase: Math.random() * 6, alive: true })
+    this.enemies.push({ root, torso, arms, healthGroup, healthFill, hp: 100, maxHp: 100, hitCooldown: 0, attackClock: 0, phase: Math.random() * 6, alive: true })
   }
 
   _say(text) {
@@ -163,6 +176,8 @@ export class BattleSystem {
 
   _damageEnemy(enemy, amount) {
     enemy.hp = Math.max(0, enemy.hp - amount)
+    enemy.healthFill.scale.x = Math.max(0.001, enemy.hp / enemy.maxHp)
+    enemy.healthFill.position.x = -0.625 * (1 - enemy.hp / enemy.maxHp)
     enemy.root.traverse((o) => {
       if (o.isMesh && o.material?.emissive) {
         o.material.emissive.setHex(0x8b301c)
@@ -207,7 +222,8 @@ export class BattleSystem {
       const dx = this.player.position.x - enemy.root.position.x
       const dz = this.player.position.z - enemy.root.position.z
       const distance = Math.hypot(dx, dz)
-      if (distance > 1.8) {
+      const moving = distance > 1.8
+      if (moving) {
         const speed = distance > 5 ? 2.4 : 1.35
         enemy.root.position.x += dx / Math.max(distance, 0.001) * speed * dt
         enemy.root.position.z += dz / Math.max(distance, 0.001) * speed * dt
@@ -225,7 +241,17 @@ export class BattleSystem {
           this._updateBars()
         }
       }
+      const walkWave = moving ? Math.sin(this.elapsed * 10 + enemy.phase) : Math.sin(this.elapsed * 2 + enemy.phase) * 0.12
       enemy.root.position.y = Math.sin(this.elapsed * 2.2 + enemy.phase) * 0.035
+      enemy.torso.rotation.x = moving ? Math.sin(this.elapsed * 10 + enemy.phase) * 0.055 : 0
+      enemy.arms[0].rotation.x = walkWave * 0.42
+      enemy.arms[1].rotation.x = -walkWave * 0.42
+      if (!moving && enemy.attackClock < 0.22) {
+        const strike = Math.sin((enemy.attackClock / 0.22) * Math.PI)
+        enemy.arms[0].rotation.x -= strike * 0.95
+        enemy.arms[1].rotation.x -= strike * 0.95
+      }
+      enemy.healthGroup.quaternion.copy(this.player.object.quaternion)
     }
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i]
