@@ -166,8 +166,6 @@ export class Stage {
     this.ground.geometry.dispose()
     this.ground.material.dispose()
     this._groundTexture.dispose()
-    this.landmarks.children[0]?.geometry.dispose()
-    this._landmarkMats.forEach((m) => m.dispose())
     this.sun.shadow.map?.dispose()
     this.scene.background = null
     this.scene.fog = null
