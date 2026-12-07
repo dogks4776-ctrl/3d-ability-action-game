@@ -84,9 +84,23 @@ export class BattleSystem {
       this._say('報酬を受け取った！次の階層は開発中')
     })
     this._updateProgress()
-    hud.querySelector('.melee-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.melee() })
-    hud.querySelector('.spell-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.castSpell() })
-    hud.querySelector('.view-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.onToggleView?.() })
+    const bindTouchAction = (selector, action) => {
+      const button = hud.querySelector(selector)
+      button.addEventListener('pointerdown', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        try { button.setPointerCapture(e.pointerId) } catch (_) {}
+        button.classList.add('pressed')
+        action()
+      })
+      const release = () => button.classList.remove('pressed')
+      button.addEventListener('pointerup', release)
+      button.addEventListener('pointercancel', release)
+      button.addEventListener('lostpointercapture', release)
+    }
+    bindTouchAction('.melee-btn', () => this.melee())
+    bindTouchAction('.spell-btn', () => this.castSpell())
+    bindTouchAction('.view-btn', () => this.onToggleView?.())
   }
 
   _spawnEnemy(position) {
