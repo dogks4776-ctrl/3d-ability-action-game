@@ -161,6 +161,18 @@ export class Player {
     this.model.update(dt, this)
   }
 
+  playAttack(combo = 1) {
+    this.model?.playAttack?.(combo)
+  }
+
+  playCast() {
+    this.model?.playCast?.()
+  }
+
+  playHit() {
+    this.model?.playHit?.()
+  }
+
   _sync() {
     this.object.position.copy(this.position)
     this.object.rotation.y = this.yaw
