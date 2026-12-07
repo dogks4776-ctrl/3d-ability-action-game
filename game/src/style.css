@@ -336,3 +336,17 @@ body {
 .touch-btn.down{filter:brightness(1.28);transform:scale(.96);box-shadow:0 0 22px #78cfff88,inset 0 1px #ffffff77}
 .battle-action.pressed{transform:scale(.94);filter:brightness(1.3);border-color:#d8efff;box-shadow:0 0 22px #73caff77,inset 0 1px #ffffff66}
 @media(pointer:coarse){.battle-action{min-width:72px;min-height:72px}.touch-jump{min-width:82px;min-height:82px}}
+
+
+/* User-adjustable touch control scale and opacity (values set by Input settings) */
+.touch-ui{--control-scale:1;--control-opacity:.78}
+@media(pointer:coarse){
+  .touch-stick{width:calc(var(--stick) * var(--control-scale));height:calc(var(--stick) * var(--control-scale));opacity:var(--control-opacity)}
+  .touch-stick-knob{opacity:var(--control-opacity)}
+  .touch-btn{opacity:var(--control-opacity)}
+  .touch-jump{width:calc(var(--btn) * 1.12 * var(--control-scale));height:calc(var(--btn) * 1.12 * var(--control-scale))}
+  .touch-dash{right:calc(var(--edge-r) + var(--btn) * 1.12 * var(--control-scale) + 12px)}
+  .battle-controls{gap:calc(10px * var(--control-scale))}
+  .battle-action{min-width:calc(clamp(68px,8.5vmin,84px) * var(--control-scale));min-height:calc(clamp(68px,8.5vmin,84px) * var(--control-scale));opacity:var(--control-opacity)}
+  .touch-ui.left-handed .touch-dash{left:calc(var(--edge-l) + var(--btn) * 1.2 * var(--control-scale) + 14px)}
+}
