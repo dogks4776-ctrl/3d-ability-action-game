@@ -33,6 +33,7 @@ export class SkillSystem {
   addPoints(amount = 1) {
     this.skillPoints += amount
     this.render()
+    this.onChange()
   }
 
   load(data = {}) {
