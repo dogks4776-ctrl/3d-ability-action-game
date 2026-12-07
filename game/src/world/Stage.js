@@ -66,9 +66,11 @@ export class Stage {
     scene.background = new THREE.Color(HAZE)
     scene.fog = new THREE.Fog(HAZE, 80, 420)
 
+    this.time = 0
     this._buildLights(shadowMapSize)
     this._buildGround(maxAnisotropy)
     this._buildLandmarks()
+    this._buildAtmosphere()
   }
 
   _buildLights(shadowMapSize) {
@@ -153,19 +155,74 @@ export class Stage {
     addBox('GateDarkness', [7.6, 6.3, 0.25], [0, 3.5, -28.0], darkStone, false)
     const seal = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.12, 12, 48), crystal)
     seal.position.set(0, 4.0, -27.75)
+    this.seal = seal
+    this.crystalMaterial = crystal
     this.group.add(seal)
     const sealLight = new THREE.PointLight(0x35bce9, 3.5, 16)
     sealLight.position.set(0, 4.0, -25)
     this.group.add(sealLight)
   }
 
-  update(/* dt, elapsed */) {}
+  _buildAtmosphere() {
+    // Low-cost drifting motes add depth to the enclosed stone corridor.
+    const count = 42
+    const positions = new Float32Array(count * 3)
+    this.dustBase = new Float32Array(count * 3)
+    this.dustPhase = new Float32Array(count)
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 42
+      const y = 0.8 + Math.random() * 8.4
+      const z = -26 + Math.random() * 48
+      this.dustBase[i * 3] = positions[i * 3] = x
+      this.dustBase[i * 3 + 1] = positions[i * 3 + 1] = y
+      this.dustBase[i * 3 + 2] = positions[i * 3 + 2] = z
+      this.dustPhase[i] = Math.random() * Math.PI * 2
+    }
+    this.dustGeometry = new THREE.BufferGeometry()
+    this.dustGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    this.dustMaterial = new THREE.PointsMaterial({
+      color: 0xb8eaff, size: 0.075, transparent: true, opacity: 0.42,
+      depthWrite: false, sizeAttenuation: true,
+    })
+    this.dust = new THREE.Points(this.dustGeometry, this.dustMaterial)
+    this.dust.name = 'FloatingArcaneDust'
+    this.group.add(this.dust)
+    this.torchLights = []
+    for (const child of this.group.children) {
+      if (child.isPointLight && child !== this.sealLight) this.torchLights.push({ light: child, base: child.intensity })
+    }
+  }
+
+  update(dt) {
+    this.time += Math.min(dt, 0.05)
+    if (this.seal) {
+      this.seal.rotation.z = Math.sin(this.time * 0.45) * 0.08
+      this.seal.rotation.y = this.time * 0.12
+    }
+    if (this.crystalMaterial) this.crystalMaterial.emissiveIntensity = 1.55 + Math.sin(this.time * 1.8) * 0.28
+    if (this.dust) {
+      const attr = this.dustGeometry.attributes.position
+      for (let i = 0; i < this.dustPhase.length; i++) {
+        const k = i * 3
+        const phase = this.dustPhase[i]
+        attr.array[k] = this.dustBase[k] + Math.sin(this.time * 0.22 + phase) * 0.32
+        attr.array[k + 1] = this.dustBase[k + 1] + Math.sin(this.time * 0.55 + phase) * 0.22
+        attr.array[k + 2] = this.dustBase[k + 2] + Math.cos(this.time * 0.18 + phase) * 0.28
+      }
+      attr.needsUpdate = true
+    }
+    for (const entry of this.torchLights || []) {
+      entry.light.intensity = entry.base * (0.91 + Math.sin(this.time * 3.1 + entry.light.position.z) * 0.045)
+    }
+  }
 
   dispose() {
     this.scene.remove(this.group)
     this.ground.geometry.dispose()
     this.ground.material.dispose()
     this._groundTexture.dispose()
+    this.dustGeometry?.dispose()
+    this.dustMaterial?.dispose()
     this.sun.shadow.map?.dispose()
     this.scene.background = null
     this.scene.fog = null
