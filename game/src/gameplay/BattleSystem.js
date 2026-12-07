@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { InventorySystem } from './InventorySystem.js'
 import { EquipmentSystem } from './EquipmentSystem.js'
 import { SkillSystem } from './SkillSystem.js'
+import { SaveSystem } from './SaveSystem.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const mat = (color, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
@@ -32,10 +33,30 @@ export class BattleSystem {
     this.xpToNext = 100
     this.gold = 0
     this.floorCleared = false
-    this.inventory = new InventorySystem({ container })
-    this.equipment = new EquipmentSystem({ container })
-    this.skills = new SkillSystem({ container })
+    this.saveSystem = new SaveSystem()
+    this.saveClock = 0
+    const saveAfterChange = () => this._saveProgress()
+    this.inventory = new InventorySystem({ container, onUse: (name) => this.useItem(name), onChange: saveAfterChange })
+    this.equipment = new EquipmentSystem({ container, onChange: saveAfterChange })
+    this.skills = new SkillSystem({ container, onChange: saveAfterChange })
+    const saved = this.saveSystem.load()
+    if (saved) {
+      this.level = Math.max(1, Math.floor(Number(saved.level) || 1))
+      this.xp = Math.max(0, Number(saved.xp) || 0)
+      this.xpToNext = Math.max(100, Number(saved.xpToNext) || Math.floor(100 * Math.pow(this.level, 1.35)))
+      this.gold = Math.max(0, Math.floor(Number(saved.gold) || 0))
+      this.maxHp = Math.max(100, Number(saved.maxHp) || 100)
+      this.maxMana = Math.max(100, Number(saved.maxMana) || 100)
+      this.hp = clamp(Number(saved.hp) || this.maxHp, 1, this.maxHp)
+      this.mana = clamp(Number(saved.mana) || this.maxMana, 0, this.maxMana)
+      this.inventory.load(saved.inventory)
+      this.equipment.load(saved.equipment)
+      this.skills.load(saved.skills)
+    }
     this._buildHUD()
+    this._updateBars()
+    this._onPageHide = () => this._saveProgress()
+    window.addEventListener('pagehide', this._onPageHide)
     this._spawnEnemy(new THREE.Vector3(0, 0, -11))
     this._spawnEnemy(new THREE.Vector3(7, 0, -16))
     this._spawnEnemy(new THREE.Vector3(-8, 0, -19))
@@ -163,6 +184,35 @@ export class BattleSystem {
     this.enemies.push({ root, torso, arms, healthGroup, healthFill, emissiveMaterials, hitFlash: 0, knockback: new THREE.Vector3(), stun: 0, hp: 100, maxHp: 100, hitCooldown: 0, attackClock: 0, phase: Math.random() * 6, alive: true })
   }
 
+  _saveProgress() {
+    if (!this.saveSystem) return
+    this.saveSystem.save({
+      level: this.level, xp: this.xp, xpToNext: this.xpToNext, gold: this.gold,
+      hp: this.hp, maxHp: this.maxHp, mana: this.mana, maxMana: this.maxMana,
+      inventory: this.inventory?.getSaveData(), equipment: this.equipment?.getSaveData(),
+      skills: this.skills?.getSaveData(),
+    })
+  }
+
+  useItem(name) {
+    if (name === '回廊の薬草') {
+      if (this.hp >= this.maxHp) { this._say('HPは満タンだ！'); return false }
+      this.hp = Math.min(this.maxHp, this.hp + 45)
+      this.inventory.consume(name)
+      this._say('薬草を使った！ HP回復')
+    } else if (name === '魔力の結晶') {
+      if (this.mana >= this.maxMana) { this._say('MPは満タンだ！'); return false }
+      this.mana = Math.min(this.maxMana, this.mana + 45)
+      this.inventory.consume(name)
+      this._say('魔力の結晶を使った！ MP回復')
+    } else {
+      return false
+    }
+    this._updateBars()
+    this._saveProgress()
+    return true
+  }
+
   _say(text) {
     this.message.textContent = text
     this.message.classList.add('show')
@@ -235,7 +285,7 @@ export class BattleSystem {
     this.scene.add(mesh)
     const light = new THREE.PointLight(0xff722d, 4, 7)
     mesh.add(light)
-    this.projectiles.push({ mesh, direction, speed: 24, life: 2.2, damage: 55 * this.equipment.attackMultiplier * this.skills.magicMultiplier })
+    this.projectiles.push({ mesh, direction, speed: 24, life: 2.2, damage: 55 * this.equipment.attackMultiplier * this.skills.magicMultiplier, trailClock: 0 })
     this._burst(this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff8b42, 0.55)
     this._say('ファイアボール！')
     this._updateBars()
@@ -326,6 +376,17 @@ export class BattleSystem {
     const boss = this.boss
     if (!boss?.alive) return
     boss.hp = Math.max(0, boss.hp - amount)
+    if (!boss.enraged && boss.hp <= boss.maxHp * 0.45) {
+      boss.enraged = true
+      boss.root.traverse((part) => {
+        if (part.isMesh && part.material?.emissive) {
+          part.material.emissive.setHex(0x9a321c)
+          part.material.emissiveIntensity = 1.25
+        }
+      })
+      this._burst(boss.root.position.clone().add(new THREE.Vector3(0, 3.2, 0)), 0xff713e, 3.4)
+      this._say('石守の巨兵が暴走状態に入った！')
+    }
     this._confirmHit()
     boss.hitFlash = 0.13
     boss.body.material.emissive.setHex(0x8b301c)
@@ -353,8 +414,8 @@ export class BattleSystem {
     boss.attackClock += dt
     boss.hitFlash = Math.max(0, boss.hitFlash - dt)
     if (boss.hitFlash <= 0) {
-      boss.body.material.emissive.setHex(0x000000)
-      boss.body.material.emissiveIntensity = 0
+      boss.body.material.emissive.setHex(boss.enraged ? 0x5a160d : 0x000000)
+      boss.body.material.emissiveIntensity = boss.enraged ? 0.55 : 0
     }
     const dx = this.player.position.x - boss.root.position.x
     const dz = this.player.position.z - boss.root.position.z
@@ -362,28 +423,31 @@ export class BattleSystem {
     boss.root.rotation.y = Math.atan2(dx, dz)
     if (boss.attackPhase === 'approach') {
       if (distance > 5.1) {
-        boss.root.position.x += dx / Math.max(distance, 0.001) * 1.15 * dt
-        boss.root.position.z += dz / Math.max(distance, 0.001) * 1.15 * dt
+        boss.root.position.x += dx / Math.max(distance, 0.001) * 1.15 * (boss.enraged ? 1.7 : 1) * dt
+        boss.root.position.z += dz / Math.max(distance, 0.001) * 1.15 * (boss.enraged ? 1.7 : 1) * dt
       } else {
         boss.attackPhase = 'windup'
         boss.attackClock = 0
         this._say('守護者の大技！距離を取れ！')
       }
     } else if (boss.attackPhase === 'windup') {
-      const lift = Math.min(1, boss.attackClock / 0.85)
+      const windupTime = boss.enraged ? 0.62 : 0.85
+      const lift = Math.min(1, boss.attackClock / windupTime)
       boss.arms[0].rotation.x = -lift * 1.25
       boss.arms[1].rotation.x = -lift * 1.25
-      if (boss.attackClock >= 0.85) {
+      if (boss.attackClock >= windupTime) {
         boss.attackPhase = 'slam'
         boss.attackClock = 0
         boss.arms.forEach((arm) => { arm.rotation.x = 0.45 })
-        const shock = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.14, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.95 }))
+        const shockRadius = boss.enraged ? 3.1 : 2.2
+        const shock = new THREE.Mesh(new THREE.TorusGeometry(shockRadius, 0.14, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.95 }))
         shock.rotation.x = Math.PI / 2
         shock.position.copy(boss.root.position).add(new THREE.Vector3(0, 0.18, 0))
         this.scene.add(shock)
         this.effects.push({ mesh: shock, life: 0.65, max: 0.65, kind: 'slash' })
-        if (distance < 6.2) {
-          this.hp = Math.max(0, this.hp - Math.max(1, Math.round(22 * this.equipment.damageTakenMultiplier * this.skills.damageTakenMultiplier)))
+        if (distance < (boss.enraged ? 7.2 : 6.2)) {
+          const slamDamage = boss.enraged ? 30 : 22
+          this.hp = Math.max(0, this.hp - Math.max(1, Math.round(slamDamage * this.equipment.damageTakenMultiplier * this.skills.damageTakenMultiplier)))
           this._updateBars()
           this._say('守護者の衝撃波を受けた！')
           if (this.hp <= 0) {
@@ -463,6 +527,7 @@ export class BattleSystem {
       leveled = true
     }
     this._updateProgress()
+    this._saveProgress()
     if (leveled) this._say(`レベルアップ！ Lv.${this.level} / スキルポイント +${this.skills.skillPoints}`)
   }
 
@@ -483,6 +548,8 @@ export class BattleSystem {
 
   update(dt) {
     this.elapsed += dt
+    this.saveClock += dt
+    if (this.saveClock >= 8) { this.saveClock = 0; this._saveProgress() }
     this.attackCooldown = Math.max(0, this.attackCooldown - dt)
     this.comboTimer = Math.max(0, this.comboTimer - dt)
     if (this.comboTimer <= 0 && this.comboStep !== 0) {
@@ -543,6 +610,21 @@ export class BattleSystem {
       p.mesh.position.addScaledVector(p.direction, p.speed * dt)
       p.mesh.rotation.x += dt * 5
       p.mesh.rotation.y += dt * 7
+      p.trailClock -= dt
+      if (p.trailClock <= 0) {
+        const trail = new THREE.Mesh(
+          new THREE.SphereGeometry(0.105, 7, 6),
+          new THREE.MeshBasicMaterial({ color: 0xff8b42, transparent: true, opacity: 0.78 })
+        )
+        trail.position.copy(p.mesh.position)
+        this.scene.add(trail)
+        this.effects.push({
+          mesh: trail,
+          velocity: p.direction.clone().multiplyScalar(-1.05).add(new THREE.Vector3(0, 0.32, 0)),
+          life: 0.22, max: 0.22, kind: 'trail',
+        })
+        p.trailClock = 0.045
+      }
       p.life -= dt
       let hit = false
       for (const enemy of this.enemies) {
@@ -577,6 +659,7 @@ export class BattleSystem {
       const scale = fx.kind === 'slash' ? 0.8 + t * 0.9
         : fx.kind === 'ring' ? 0.55 + t * 2.0
         : fx.kind === 'spark' ? 1 - t * 0.72
+        : fx.kind === 'trail' ? 0.35 + t * 0.9
         : 0.5 + t * 2.2
       fx.mesh.scale.setScalar(scale)
       fx.mesh.material.opacity = Math.max(0, 1 - t)
@@ -593,6 +676,8 @@ export class BattleSystem {
 
   dispose() {
     window.removeEventListener('keydown', this._onKey)
+    window.removeEventListener('pagehide', this._onPageHide)
+    this._saveProgress()
     this.canvas.removeEventListener('pointerdown', this._onPointer)
     clearTimeout(this._messageTimer)
     clearTimeout(this._hitConfirmTimer)
