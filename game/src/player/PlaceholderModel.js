@@ -19,6 +19,9 @@ export class PlaceholderModel {
     this.castTime = 0
     this.castDuration = 0.72
     this.hitTime = 0
+    this.wallKickTime = 0
+    this.wallKickDuration = 0.38
+    this.wallKickNormal = new THREE.Vector3()
     this._parts = []
 
     this.materials = {
@@ -151,6 +154,11 @@ export class PlaceholderModel {
     this.hitTime = 0.22
   }
 
+  playWallKick(normal) {
+    this.wallKickTime = this.wallKickDuration
+    if (normal) this.wallKickNormal.copy(normal)
+  }
+
   update(dt, player) {
     this.clock += dt
     // Capture the current pose, then ease every joint toward the newly calculated pose.
@@ -172,6 +180,7 @@ export class PlaceholderModel {
     this.attackTime = Math.max(0, this.attackTime - dt)
     this.castTime = Math.max(0, this.castTime - dt)
     this.hitTime = Math.max(0, this.hitTime - dt)
+    this.wallKickTime = Math.max(0, this.wallKickTime - dt)
 
     const moving = this.locomotionBlend > 0.015
     const dash = this.dashBlend > 0.015
@@ -244,6 +253,25 @@ export class PlaceholderModel {
       this.leftHip.userData.ankle.rotation.x = -0.22
       this.rightHip.userData.ankle.rotation.x = -0.18
       this.weapon.rotation.z = 0.16
+    }
+
+    // A wall kick has a readable push-off pose: the torso recoils, arms open and legs extend.
+    if (this.wallKickTime > 0) {
+      const progress = 1 - this.wallKickTime / this.wallKickDuration
+      const kick = Math.sin(Math.PI * THREE.MathUtils.clamp(progress, 0, 1))
+      const side = this.wallKickNormal.x || 0
+      this.body.rotation.x += kick * 0.3
+      this.body.rotation.z += side * kick * 0.22
+      this.leftShoulder.rotation.x -= kick * 0.72
+      this.rightShoulder.rotation.x -= kick * 0.72
+      this.leftShoulder.rotation.z -= side * kick * 0.22
+      this.rightShoulder.rotation.z -= side * kick * 0.22
+      this.leftHip.rotation.x += kick * 0.62
+      this.rightHip.rotation.x += kick * 0.62
+      this.leftHip.userData.knee.rotation.x -= kick * 0.32
+      this.rightHip.userData.knee.rotation.x -= kick * 0.32
+      this.aura.material.opacity = Math.max(this.aura.material.opacity, 0.72 * kick)
+      this.aura.scale.setScalar(1 + kick * 0.2)
     }
 
     // Three-hit combo: wind-up, directional cut, follow-through and recovery.
