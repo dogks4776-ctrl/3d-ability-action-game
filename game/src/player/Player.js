@@ -148,6 +148,7 @@ export class Player {
 
     if (input.consumeJump()) {
       if (wallContact && (this.wallClimbing || this.wallRunning || !this.grounded)) {
+        this.model?.playWallKick?.(wallNormal)
         this.vx += wallNormal.x * 5.2
         this.vz += wallNormal.z * 5.2
         this.vy = c.jumpSpeed * 0.92
