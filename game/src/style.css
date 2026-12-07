@@ -329,3 +329,10 @@ body {
 .touch-ui.left-handed .touch-dash{right:auto;left:calc(var(--edge-l) + var(--btn) * 1.2 + 14px)}
 .touch-ui.left-handed .touch-settings-button{right:auto;left:max(18px,env(safe-area-inset-left))}
 @media(max-width:600px){.touch-settings-button{top:calc(max(18px,env(safe-area-inset-top)) + 202px);padding:7px 10px}.touch-settings-card{padding:18px}}
+
+
+/* Multi-touch reliability: each control owns its pointer until that finger lifts */
+.touch-stick,.touch-btn,.battle-action{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.touch-btn.down{filter:brightness(1.28);transform:scale(.96);box-shadow:0 0 22px #78cfff88,inset 0 1px #ffffff77}
+.battle-action.pressed{transform:scale(.94);filter:brightness(1.3);border-color:#d8efff;box-shadow:0 0 22px #73caff77,inset 0 1px #ffffff66}
+@media(pointer:coarse){.battle-action{min-width:72px;min-height:72px}.touch-jump{min-width:82px;min-height:82px}}
