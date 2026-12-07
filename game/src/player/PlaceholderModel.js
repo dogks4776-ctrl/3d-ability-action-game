@@ -162,7 +162,7 @@ export class PlaceholderModel {
     // Idle breathing and stride blend smoothly instead of snapping between poses.
     const locomotion = moving ? 1 : 0
     const breath = Math.sin(this.clock * 2.2)
-    this.body.position.y = 1.35 + breath * 0.018 + Math.abs(wave) * locomotion * 0.025
+    this.body.position.y = breath * 0.018 + Math.abs(wave) * locomotion * 0.025
     this.body.rotation.x = (dash ? 0.32 : 0.035) * locomotion + Math.sin(this.clock * 1.4) * 0.012
     this.body.rotation.z = moving ? Math.sin(runPhase * 0.5) * 0.045 : Math.sin(this.clock * 1.1) * 0.012
     this.body.rotation.y = moving ? Math.sin(runPhase * 0.5) * 0.045 : 0
