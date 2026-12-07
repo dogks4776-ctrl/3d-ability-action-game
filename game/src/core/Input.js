@@ -56,8 +56,21 @@ export class Input {
     this._dashLatched = false
     this._dashPressed = false
     this._dashOn = false
-    this._lookScale = TOUCH_LOOK_SCALE
-    this._leftHanded = false
+    // タッチ設定は端末内に保存し、次回起動時に復元する。
+    let savedTouchSettings = {}
+    try {
+      savedTouchSettings = JSON.parse(localStorage.getItem('magicTower.touchSettings') || '{}') || {}
+    } catch (_) { /* ストレージが使えない環境では初期値を使う */ }
+    this._lookScale = Number.isFinite(Number(savedTouchSettings.lookScale))
+      ? Math.min(TOUCH_LOOK_MAX, Math.max(TOUCH_LOOK_MIN, Number(savedTouchSettings.lookScale)))
+      : TOUCH_LOOK_SCALE
+    this._leftHanded = savedTouchSettings.leftHanded === true
+    this._controlSize = Number.isFinite(Number(savedTouchSettings.controlSize))
+      ? Math.min(125, Math.max(80, Number(savedTouchSettings.controlSize)))
+      : 100
+    this._controlOpacity = Number.isFinite(Number(savedTouchSettings.controlOpacity))
+      ? Math.min(100, Math.max(35, Number(savedTouchSettings.controlOpacity)))
+      : 78
 
     this._onKeyDown = (e) => {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault() // ページのスクロールを防ぐ
@@ -138,7 +151,7 @@ export class Input {
     const settingsCard = this._makeEl('touch-settings-card')
     const settingsTitle = this._makeEl('touch-settings-title', 'TOUCH CONTROL / 操作設定')
     const sensitivityLabel = this._makeEl('touch-sensitivity-label', 'カメラ感度')
-    const sensitivityValue = this._makeEl('touch-sensitivity-value', '1.85')
+    const sensitivityValue = this._makeEl('touch-sensitivity-value', this._lookScale.toFixed(2))
     const sensitivity = document.createElement('input')
     sensitivity.type = 'range'
     sensitivity.min = String(TOUCH_LOOK_MIN)
@@ -148,23 +161,23 @@ export class Input {
     sensitivity.className = 'touch-sensitivity'
     sensitivity.setAttribute('aria-label', 'カメラ感度')
     const sizeLabel = this._makeEl('touch-sensitivity-label', '操作ボタンの大きさ')
-    const sizeValue = this._makeEl('touch-sensitivity-value', '100%')
+    const sizeValue = this._makeEl('touch-sensitivity-value', this._controlSize + '%')
     const sizeSlider = document.createElement('input')
     sizeSlider.type = 'range'
     sizeSlider.min = '80'
     sizeSlider.max = '125'
     sizeSlider.step = '5'
-    sizeSlider.value = '100'
+    sizeSlider.value = String(this._controlSize)
     sizeSlider.className = 'touch-sensitivity'
     sizeSlider.setAttribute('aria-label', '操作ボタンの大きさ')
     const opacityLabel = this._makeEl('touch-sensitivity-label', '操作パネルの透明度')
-    const opacityValue = this._makeEl('touch-sensitivity-value', '78%')
+    const opacityValue = this._makeEl('touch-sensitivity-value', this._controlOpacity + '%')
     const opacitySlider = document.createElement('input')
     opacitySlider.type = 'range'
     opacitySlider.min = '35'
     opacitySlider.max = '100'
     opacitySlider.step = '5'
-    opacitySlider.value = '78'
+    opacitySlider.value = String(this._controlOpacity)
     opacitySlider.className = 'touch-sensitivity'
     opacitySlider.setAttribute('aria-label', '操作パネルの透明度')
     const handedButton = this._makeEl('touch-handed-button', '左手操作に切り替え')
@@ -175,6 +188,10 @@ export class Input {
     settings.appendChild(settingsCard)
     for (const b of [jump, dash, settingsButton, handedButton, closeSettings]) b.setAttribute('aria-label', b.textContent)
     ui.append(base, dash, jump, settingsButton, settings)
+    ui.style.setProperty('--control-scale', String(this._controlSize / 100))
+    ui.style.setProperty('--control-opacity', String(this._controlOpacity / 100))
+    ui.classList.toggle('left-handed', this._leftHanded)
+    handedButton.textContent = this._leftHanded ? '右手操作に切り替え' : '左手操作に切り替え'
     uiParent.appendChild(ui)
     this._ui = { root: ui, base, knob, jump, dash, settingsButton, settings, sensitivity, sensitivityValue, sizeSlider, sizeValue, opacitySlider, opacityValue, handedButton, closeSettings }
 
@@ -243,22 +260,28 @@ export class Input {
     this._onSensitivity = () => {
       this._lookScale = Number(sensitivity.value)
       sensitivityValue.textContent = this._lookScale.toFixed(2)
+      this._saveTouchSettings()
     }
     this._onSize = () => {
       const scale = Number(sizeSlider.value) / 100
       ui.style.setProperty('--control-scale', String(scale))
+      this._controlSize = Number(sizeSlider.value)
       sizeValue.textContent = sizeSlider.value + '%'
+      this._saveTouchSettings()
     }
     this._onOpacity = () => {
       const opacity = Number(opacitySlider.value) / 100
       ui.style.setProperty('--control-opacity', String(opacity))
+      this._controlOpacity = Number(opacitySlider.value)
       opacityValue.textContent = opacitySlider.value + '%'
+      this._saveTouchSettings()
     }
     this._onHandedness = (e) => {
       e.preventDefault(); e.stopPropagation()
       this._leftHanded = !this._leftHanded
       ui.classList.toggle('left-handed', this._leftHanded)
       handedButton.textContent = this._leftHanded ? '右手操作に切り替え' : '左手操作に切り替え'
+      this._saveTouchSettings()
     }
 
     // 意図しないスクロール・拡大・長押しメニューを防ぐ
@@ -282,6 +305,17 @@ export class Input {
       el.addEventListener('contextmenu', this._stop)
     }
     for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, this._stop) // iOSのピンチ拡大
+  }
+
+  _saveTouchSettings() {
+    try {
+      localStorage.setItem('magicTower.touchSettings', JSON.stringify({
+        lookScale: this._lookScale,
+        leftHanded: this._leftHanded,
+        controlSize: this._controlSize,
+        controlOpacity: this._controlOpacity,
+      }))
+    } catch (_) { /* 保存できない場合もゲーム操作は継続する */ }
   }
 
   _startStick(id, x, y, rect) {
