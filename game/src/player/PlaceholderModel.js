@@ -57,8 +57,8 @@ export class PlaceholderModel {
     this._makeLeg(this.rightHip, 1)
 
     this.weapon = new THREE.Group()
-    this.rightShoulder.add(this.weapon)
-    this.weapon.position.set(0.02, -0.76, 0.02)
+    this.rightShoulder.userData.wrist.add(this.weapon)
+    this.weapon.position.set(0, -0.02, 0.015)
     this._box(this.weapon, [0.105, 0.25, 0.11], [0, -0.06, 0], this.materials.gold)
     this._box(this.weapon, [0.075, 0.2, 0.075], [0, -0.22, 0], this.materials.dark)
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.88, 0.055), this.materials.glow)
@@ -114,8 +114,15 @@ export class PlaceholderModel {
     const elbow = this._joint(pivot, [0, -0.48, 0])
     pivot.userData.elbow = elbow
     this._box(elbow, [0.23, 0.38, 0.25], [0, -0.19, 0], this.materials.dark)
+    this._box(elbow, [0.23, 0.38, 0.25], [0, -0.19, 0], this.materials.armor)
     this._sphere(elbow, 0.13, [0, -0.4, 0.015], this.materials.armor)
-    this._box(elbow, [0.22, 0.14, 0.23], [0, -0.42, 0.02], this.materials.gold)
+    const wrist = this._joint(elbow, [0, -0.42, 0.02])
+    pivot.userData.wrist = wrist
+    this._sphere(wrist, 0.105, [0, 0, 0], this.materials.gold)
+    this._box(wrist, [0.18, 0.16, 0.18], [0, -0.08, 0.015], this.materials.dark)
+    const hand = this._joint(wrist, [0, -0.15, 0.015])
+    wrist.userData.hand = hand
+    this._box(hand, [0.16, 0.17, 0.15], [0, -0.04, 0.02], this.materials.armorLight)
   }
 
   _makeLeg(pivot, side) {
@@ -124,7 +131,10 @@ export class PlaceholderModel {
     pivot.userData.knee = knee
     this._sphere(knee, 0.13, [0, 0, 0.035], this.materials.gold)
     this._box(knee, [0.25, 0.38, 0.27], [0, -0.19, 0], this.materials.dark)
-    this._box(knee, [0.32, 0.17, 0.43], [0, -0.39, 0.09], this.materials.armorLight)
+    const ankle = this._joint(knee, [0, -0.39, 0.035])
+    pivot.userData.ankle = ankle
+    this._sphere(ankle, 0.105, [0, 0, 0], this.materials.gold)
+    this._box(ankle, [0.32, 0.17, 0.43], [0, -0.025, 0.075], this.materials.armorLight)
   }
 
   playAttack(combo = 1) {
@@ -149,8 +159,11 @@ export class PlaceholderModel {
     const poseNodes = [
       this.body, this.head, this.leftHip, this.rightHip,
       this.leftHip.userData.knee, this.rightHip.userData.knee,
+      this.leftHip.userData.ankle, this.rightHip.userData.ankle,
       this.leftShoulder, this.rightShoulder,
       this.leftShoulder.userData.elbow, this.rightShoulder.userData.elbow,
+      this.leftShoulder.userData.wrist, this.rightShoulder.userData.wrist,
+      this.leftShoulder.userData.wrist.userData.hand, this.rightShoulder.userData.wrist.userData.hand,
       this.weapon,
     ]
     const previousPose = poseNodes.map((node) => node.rotation.clone())
@@ -185,6 +198,8 @@ export class PlaceholderModel {
     this.rightHip.rotation.x = moving ? -wave * (dash ? 0.72 : 0.52) : 0
     this.leftHip.userData.knee.rotation.x = moving ? Math.max(0, -wave) * 0.72 : 0
     this.rightHip.userData.knee.rotation.x = moving ? Math.max(0, wave) * 0.72 : 0
+    this.leftHip.userData.ankle.rotation.x = moving ? Math.max(0, wave) * -0.22 : 0
+    this.rightHip.userData.ankle.rotation.x = moving ? Math.max(0, -wave) * -0.22 : 0
     this.leftShoulder.rotation.x = moving ? -wave * 0.48 : 0.08 + breath * 0.025
     this.leftShoulder.rotation.z = moving ? -0.08 : -0.12
     this.leftShoulder.userData.elbow.rotation.x = moving ? 0.18 : -0.12
@@ -220,10 +235,16 @@ export class PlaceholderModel {
       this.rightShoulder.rotation.x = blend(this.rightShoulder.rotation.x, -1.35 + cut * 2.35, Math.min(1, wind + cut + follow))
       this.rightShoulder.rotation.z = sign * (-0.78 * wind + 0.92 * cut) + (this.attackCombo === 3 ? 0.35 * cut : 0)
       this.rightShoulder.userData.elbow.rotation.x = -0.35 + cut * 0.9
+      this.rightShoulder.userData.wrist.rotation.x = -0.18 + cut * 0.38
+      this.rightShoulder.userData.wrist.userData.hand.rotation.x = cut * -0.12
       this.leftShoulder.rotation.x = -0.55 + cut * 0.9
       this.leftShoulder.rotation.z = 0.3 + cut * 0.22
       this.leftHip.rotation.x = -0.18 - cut * 0.2
       this.rightHip.rotation.x = 0.12 + cut * 0.12
+      this.leftHip.userData.knee.rotation.x += cut * 0.12
+      this.rightHip.userData.knee.rotation.x -= cut * 0.08
+      this.leftHip.userData.ankle.rotation.x -= cut * 0.08
+      this.rightHip.userData.ankle.rotation.x += cut * 0.08
       this.weapon.rotation.z = -sign * (wind * 0.45 + cut * 0.85)
       this.weapon.rotation.x = 0.18 + cut * 0.22
     } else {
