@@ -236,6 +236,7 @@ export class BattleSystem {
     this.attackCooldown = 0.34
     this.comboStep = this.comboTimer > 0 ? (this.comboStep % 3) + 1 : 1
     this.comboTimer = 0.82
+    this.player.playAttack?.(this.comboStep)
     const comboDamage = [38, 46, 62][this.comboStep - 1] * this.equipment.attackMultiplier * this.skills.attackMultiplier
     const forward = new THREE.Vector3(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw))
     let hits = 0
@@ -286,6 +287,7 @@ export class BattleSystem {
       return
     }
     this.spellCooldown = 0.72
+    this.player.playCast?.()
     this.mana -= 22
     const direction = new THREE.Vector3(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw)).normalize()
     const mesh = new THREE.Mesh(
@@ -461,6 +463,7 @@ export class BattleSystem {
         this.effects.push({ mesh: shock, life: 0.65, max: 0.65, kind: 'slash' })
         if (distance < (boss.enraged ? 7.2 : 6.2) && this.respawnInvulnerability <= 0) {
           const slamDamage = boss.enraged ? 30 : 22
+          this.player.playHit?.()
           this.hp = Math.max(0, this.hp - Math.max(1, Math.round(slamDamage * this.equipment.damageTakenMultiplier * this.skills.damageTakenMultiplier)))
           this._updateBars()
           this._say('守護者の衝撃波を受けた！')
@@ -603,6 +606,7 @@ export class BattleSystem {
       } else if (enemy.attackClock > 1.15 && enemy.hitCooldown <= 0 && this.respawnInvulnerability <= 0) {
         enemy.attackClock = 0
         enemy.hitCooldown = 0.8
+        this.player.playHit?.()
         this.hp = Math.max(0, this.hp - Math.max(1, Math.round(8 * this.equipment.damageTakenMultiplier)))
         this._updateBars()
         this._say('攻撃を受けた！')
