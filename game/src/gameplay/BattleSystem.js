@@ -192,7 +192,7 @@ export class BattleSystem {
     root.traverse((o) => {
       if (o.isMesh && o.material?.emissive) emissiveMaterials.push({ material: o.material, color: o.material.emissive.getHex(), intensity: o.material.emissiveIntensity })
     })
-    this.enemies.push({ root, torso, arms, healthGroup, healthFill, emissiveMaterials, hitFlash: 0, knockback: new THREE.Vector3(), stun: 0, hp: 100, maxHp: 100, hitCooldown: 0, attackClock: 0, phase: Math.random() * 6, alive: true })
+    this.enemies.push({ root, torso, arms, healthGroup, healthFill, emissiveMaterials, hitFlash: 0, hitReact: 0, knockback: new THREE.Vector3(), stun: 0, hp: 100, maxHp: 100, hitCooldown: 0, attackClock: 0, phase: Math.random() * 6, alive: true })
   }
 
   _saveProgress() {
@@ -274,7 +274,12 @@ export class BattleSystem {
       new THREE.TorusGeometry(1.25 + combo * 0.12, 0.055 + combo * 0.012, 8, 36, Math.PI * (0.9 + combo * 0.12)),
       new THREE.MeshBasicMaterial({ color: colors[combo - 1], transparent: true, opacity: 0.98 })
     )
-    slash.position.copy(this.player.position).add(new THREE.Vector3(0, 1.35, 0))
+    this.player.object.updateMatrixWorld(true)
+    const swordPoint = new THREE.Vector3()
+    if (this.player.model?.weapon) this.player.model.weapon.getWorldPosition(swordPoint)
+    else swordPoint.copy(this.player.position).add(new THREE.Vector3(0, 1.35, 0))
+    swordPoint.add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.42, 0.12, Math.cos(this.player.yaw) * 0.42))
+    slash.position.copy(swordPoint)
     slash.rotation.set(Math.PI / 2, this.player.yaw + (combo - 2) * 0.22, -0.5 + combo * 0.18)
     this.scene.add(slash)
     this.effects.push({ mesh: slash, life: 0.28, max: 0.28, kind: 'slash' })
@@ -309,6 +314,10 @@ export class BattleSystem {
     enemy.hp = Math.max(0, enemy.hp - amount)
     this._confirmHit()
     enemy.hitFlash = 0.16
+    enemy.hitReact = 0.28
+    const recoil = enemy.root.position.clone().sub(this.player.position)
+    recoil.y = 0
+    if (recoil.lengthSq() > 0.001) enemy.root.rotation.y = Math.atan2(recoil.x, recoil.z)
     enemy.emissiveMaterials.forEach(({ material }) => { material.emissive.setHex(0x8b301c); material.emissiveIntensity = 2.2 })
     enemy.healthFill.scale.x = Math.max(0.001, enemy.hp / enemy.maxHp)
     enemy.healthFill.position.x = -0.625 * (1 - enemy.hp / enemy.maxHp)
@@ -587,6 +596,7 @@ export class BattleSystem {
       if (!enemy.alive) continue
       enemy.hitCooldown = Math.max(0, enemy.hitCooldown - dt)
       enemy.hitFlash = Math.max(0, enemy.hitFlash - dt)
+      enemy.hitReact = Math.max(0, enemy.hitReact - dt)
       if (enemy.hitFlash <= 0) enemy.emissiveMaterials.forEach(({ material, color, intensity }) => { material.emissive.setHex(color); material.emissiveIntensity = intensity })
       enemy.stun = Math.max(0, enemy.stun - dt)
       enemy.root.position.addScaledVector(enemy.knockback, dt)
@@ -617,6 +627,14 @@ export class BattleSystem {
       enemy.torso.rotation.x = moving ? Math.sin(this.elapsed * 10 + enemy.phase) * 0.055 : 0
       enemy.arms[0].rotation.x = walkWave * 0.42
       enemy.arms[1].rotation.x = -walkWave * 0.42
+      if (enemy.hitReact > 0) {
+        const recoil = Math.sin((enemy.hitReact / 0.28) * Math.PI)
+        enemy.torso.rotation.x = -0.42 * recoil
+        enemy.torso.rotation.z = Math.sin(this.elapsed * 34) * 0.045 * recoil
+        enemy.arms[0].rotation.x -= 0.72 * recoil
+        enemy.arms[1].rotation.x -= 0.72 * recoil
+        enemy.root.position.y += 0.06 * recoil
+      }
       if (!moving && enemy.attackClock < 0.22) {
         const strike = Math.sin((enemy.attackClock / 0.22) * Math.PI)
         enemy.arms[0].rotation.x -= strike * 0.95
