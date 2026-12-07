@@ -1,54 +1,254 @@
 import * as THREE from 'three'
 
 /**
- * 仮のプレイヤーの見た目(参考動画に合わせた、縁がオレンジに光る赤い箱)。
- * 将来のGLBキャラも同じ形 { root, update(dt, player), dispose() } で作れば、
- * player.setModel() で差し替えられる。
- *
- * root の原点は足元。+Z が前(暗い面が前側)。
+ * Procedural fantasy combat character.
+ * Every limb is a separate pivot so attacks, locomotion and casting can blend.
+ * The root origin is at the feet and +Z is forward.
  */
 export class PlaceholderModel {
   constructor() {
     this.root = new THREE.Group()
-    this.root.name = 'PlaceholderModel'
-    this.lean = 0
+    this.root.name = 'MagicKnightModel'
+    this.rig = new THREE.Group()
+    this.root.add(this.rig)
 
-    const W = 0.7
-    const H = 1.7
-    const D = 0.5
+    this.clock = 0
+    this.attackTime = 0
+    this.attackDuration = 0.54
+    this.attackCombo = 1
+    this.castTime = 0
+    this.castDuration = 0.72
+    this.hitTime = 0
+    this._parts = []
 
-    this._body = new THREE.Group() // 足元を軸に前傾させるための入れ物
-    this.root.add(this._body)
+    this.materials = {
+      armor: new THREE.MeshStandardMaterial({ color: 0x9f201b, roughness: 0.38, metalness: 0.38, emissive: 0x260403 }),
+      armorLight: new THREE.MeshStandardMaterial({ color: 0xe0442d, roughness: 0.32, metalness: 0.3, emissive: 0x3a0803 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x171b28, roughness: 0.52, metalness: 0.62 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xd59a45, roughness: 0.3, metalness: 0.75, emissive: 0x281303 }),
+      glow: new THREE.MeshStandardMaterial({ color: 0xff9a42, emissive: 0xff4b16, emissiveIntensity: 2.6, roughness: 0.24 }),
+      visor: new THREE.MeshStandardMaterial({ color: 0x101522, emissive: 0x2b8fff, emissiveIntensity: 1.7, metalness: 0.4, roughness: 0.25 }),
+    }
 
-    this._geos = [new THREE.BoxGeometry(W, H, D), new THREE.BoxGeometry(W * 0.62, H * 0.34, 0.04)]
-    this._mats = [
-      new THREE.MeshStandardMaterial({ color: 0xc9241a, roughness: 0.5, metalness: 0.05, emissive: 0x3a0804 }),
-      new THREE.MeshStandardMaterial({ color: 0x120a0a, roughness: 0.7 }),
-      new THREE.MeshBasicMaterial({ color: 0xff7a1a, side: THREE.BackSide }), // 縁取り(裏面を少し大きく描く)
-    ]
+    this.body = new THREE.Group()
+    this.rig.add(this.body)
+    this._box(this.body, [0.72, 0.78, 0.42], [0, 1.35, 0], this.materials.armor)
+    this._box(this.body, [0.78, 0.18, 0.46], [0, 1.02, 0], this.materials.dark)
+    this._box(this.body, [0.5, 0.22, 0.12], [0, 1.52, 0.235], this.materials.armorLight)
+    this._sphere(this.body, 0.13, [0, 1.39, 0.255], this.materials.glow, [1, 1, 0.5])
+    this._box(this.body, [0.76, 0.12, 0.48], [0, 1.77, 0], this.materials.gold)
 
-    const body = new THREE.Mesh(this._geos[0], this._mats[0])
-    body.position.y = H / 2
-    body.castShadow = true
+    this.head = new THREE.Group()
+    this.head.position.set(0, 1.98, 0)
+    this.body.add(this.head)
+    this._sphere(this.head, 0.27, [0, 0.12, 0], this.materials.dark, [0.92, 1.08, 0.86])
+    this._box(this.head, [0.38, 0.13, 0.13], [0, 0.1, 0.22], this.materials.armorLight)
+    this._box(this.head, [0.31, 0.055, 0.035], [0, 0.13, 0.267], this.materials.visor)
+    this._box(this.head, [0.1, 0.2, 0.1], [0, 0.37, -0.015], this.materials.gold)
 
-    const rim = new THREE.Mesh(this._geos[0], this._mats[2])
-    rim.position.y = H / 2
-    rim.scale.set(1.09, 1.04, 1.09)
+    this.leftShoulder = this._joint(this.body, [-0.49, 1.72, 0])
+    this.rightShoulder = this._joint(this.body, [0.49, 1.72, 0])
+    this._makeArm(this.leftShoulder, -1)
+    this._makeArm(this.rightShoulder, 1)
 
-    const face = new THREE.Mesh(this._geos[1], this._mats[1]) // 前側の暗い面
-    face.position.set(0, H * 0.72, D / 2 + 0.021)
+    this.leftHip = this._joint(this.rig, [-0.22, 0.98, 0])
+    this.rightHip = this._joint(this.rig, [0.22, 0.98, 0])
+    this._makeLeg(this.leftHip, -1)
+    this._makeLeg(this.rightHip, 1)
 
-    this._body.add(rim, body, face)
+    this.weapon = new THREE.Group()
+    this.rightShoulder.add(this.weapon)
+    this.weapon.position.set(0.02, -0.76, 0.02)
+    this._box(this.weapon, [0.105, 0.25, 0.11], [0, -0.06, 0], this.materials.gold)
+    this._box(this.weapon, [0.075, 0.2, 0.075], [0, -0.22, 0], this.materials.dark)
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.88, 0.055), this.materials.glow)
+    blade.position.set(0, 0.31, 0)
+    blade.rotation.x = Math.PI / 2
+    blade.castShadow = true
+    this.weapon.add(blade)
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.82, 0.025), this.materials.gold)
+    edge.position.set(0.055, 0.31, 0.035)
+    edge.rotation.x = Math.PI / 2
+    this.weapon.add(edge)
+
+    this._box(this.rig, [0.5, 0.12, 0.34], [0, 0.94, -0.015], this.materials.dark)
+    this.aura = new THREE.Mesh(
+      new THREE.TorusGeometry(0.49, 0.018, 6, 36),
+      new THREE.MeshBasicMaterial({ color: 0xff7437, transparent: true, opacity: 0.42 })
+    )
+    this.aura.rotation.x = Math.PI / 2
+    this.aura.position.y = 0.06
+    this.rig.add(this.aura)
+  }
+
+  _mesh(parent, geometry, material, position) {
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.position.set(...position)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    parent.add(mesh)
+    this._parts.push(mesh)
+    return mesh
+  }
+
+  _box(parent, size, position, material) {
+    return this._mesh(parent, new THREE.BoxGeometry(...size), material, position)
+  }
+
+  _sphere(parent, radius, position, material, scale = [1, 1, 1]) {
+    const mesh = this._mesh(parent, new THREE.IcosahedronGeometry(radius, 1), material, position)
+    mesh.scale.set(...scale)
+    return mesh
+  }
+
+  _joint(parent, position) {
+    const joint = new THREE.Group()
+    joint.position.set(...position)
+    parent.add(joint)
+    return joint
+  }
+
+  _makeArm(pivot, side) {
+    this._sphere(pivot, 0.2, [0, -0.02, 0], this.materials.gold, [1, 1, 0.9])
+    this._box(pivot, [0.28, 0.42, 0.3], [0, -0.25, 0], this.materials.armorLight)
+    const elbow = this._joint(pivot, [0, -0.48, 0])
+    pivot.userData.elbow = elbow
+    this._box(elbow, [0.23, 0.38, 0.25], [0, -0.19, 0], this.materials.dark)
+    this._sphere(elbow, 0.13, [0, -0.4, 0.015], this.materials.armor)
+    this._box(elbow, [0.22, 0.14, 0.23], [0, -0.42, 0.02], this.materials.gold)
+  }
+
+  _makeLeg(pivot, side) {
+    this._box(pivot, [0.29, 0.48, 0.31], [0, -0.24, 0], this.materials.armor)
+    const knee = this._joint(pivot, [0, -0.47, 0])
+    pivot.userData.knee = knee
+    this._sphere(knee, 0.13, [0, 0, 0.035], this.materials.gold)
+    this._box(knee, [0.25, 0.38, 0.27], [0, -0.19, 0], this.materials.dark)
+    this._box(knee, [0.32, 0.17, 0.43], [0, -0.39, 0.09], this.materials.armorLight)
+  }
+
+  playAttack(combo = 1) {
+    this.attackCombo = Math.max(1, Math.min(3, combo))
+    this.attackTime = this.attackDuration
+    this.castTime = 0
+  }
+
+  playCast() {
+    this.castTime = this.castDuration
+    this.attackTime = 0
+  }
+
+  playHit() {
+    this.hitTime = 0.22
   }
 
   update(dt, player) {
-    const target = player.state === 'dash' ? 0.28 : player.state === 'run' ? 0.1 : 0
-    this.lean += (target - this.lean) * (1 - Math.exp(-12 * dt))
-    this._body.rotation.x = this.lean // +で前(+Z)へ傾く
+    this.clock += dt
+    this.attackTime = Math.max(0, this.attackTime - dt)
+    this.castTime = Math.max(0, this.castTime - dt)
+    this.hitTime = Math.max(0, this.hitTime - dt)
+
+    const moving = player.speed > 0.35
+    const dash = player.state === 'dash'
+    const airborne = !player.grounded
+    const runPhase = this.clock * (dash ? 15 : 10.5)
+    const wave = Math.sin(runPhase)
+    const blend = (a, b, t) => a + (b - a) * t
+    const smooth = (a, b, x) => {
+      const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1)
+      return t * t * (3 - 2 * t)
+    }
+
+    // Idle breathing and stride blend smoothly instead of snapping between poses.
+    const locomotion = moving ? 1 : 0
+    const breath = Math.sin(this.clock * 2.2)
+    this.body.position.y = 1.35 + breath * 0.018 + Math.abs(wave) * locomotion * 0.025
+    this.body.rotation.x = (dash ? 0.32 : 0.035) * locomotion + Math.sin(this.clock * 1.4) * 0.012
+    this.body.rotation.z = moving ? Math.sin(runPhase * 0.5) * 0.045 : Math.sin(this.clock * 1.1) * 0.012
+    this.body.rotation.y = moving ? Math.sin(runPhase * 0.5) * 0.045 : 0
+    this.head.rotation.x = Math.sin(this.clock * 1.7) * 0.025
+    this.head.rotation.y = Math.sin(this.clock * 0.8) * 0.035
+    this.leftHip.rotation.x = moving ? wave * (dash ? 0.72 : 0.52) : 0
+    this.rightHip.rotation.x = moving ? -wave * (dash ? 0.72 : 0.52) : 0
+    this.leftHip.userData.knee.rotation.x = moving ? Math.max(0, -wave) * 0.72 : 0
+    this.rightHip.userData.knee.rotation.x = moving ? Math.max(0, wave) * 0.72 : 0
+    this.leftShoulder.rotation.x = moving ? -wave * 0.48 : 0.08 + breath * 0.025
+    this.leftShoulder.rotation.z = moving ? -0.08 : -0.12
+    this.leftShoulder.userData.elbow.rotation.x = moving ? 0.18 : -0.12
+    this.rightShoulder.rotation.x = moving ? wave * 0.48 : -0.12
+    this.rightShoulder.rotation.z = moving ? 0.08 : 0.16
+    this.rightShoulder.userData.elbow.rotation.x = moving ? 0.12 : -0.18
+    this.rig.position.y = airborne ? Math.sin(this.clock * 12) * 0.012 : Math.abs(wave) * locomotion * 0.035
+    this.rig.rotation.z = dash ? -0.045 : 0
+    this.aura.material.opacity = 0.34 + Math.sin(this.clock * 3.4) * 0.1
+    this.aura.scale.setScalar(1 + Math.sin(this.clock * 2.6) * 0.035)
+
+    if (airborne) {
+      const rising = player.vy > 0
+      this.body.rotation.x = rising ? -0.12 : 0.2
+      this.leftHip.rotation.x = -0.28
+      this.rightHip.rotation.x = -0.42
+      this.leftShoulder.rotation.x = -0.72
+      this.rightShoulder.rotation.x = -0.82
+      this.leftHip.userData.knee.rotation.x = 0.48
+      this.rightHip.userData.knee.rotation.x = 0.62
+    }
+
+    // Three-hit combo: wind-up, directional cut, follow-through and recovery.
+    if (this.attackTime > 0) {
+      const t = 1 - this.attackTime / this.attackDuration
+      const wind = 1 - smooth(0, 0.22, t)
+      const cut = smooth(0.2, 0.43, t) * (1 - smooth(0.55, 0.88, t))
+      const follow = smooth(0.48, 0.72, t) * (1 - smooth(0.78, 1, t))
+      const sign = this.attackCombo === 2 ? -1 : 1
+      this.body.rotation.y += sign * (wind * -0.24 + cut * (this.attackCombo === 3 ? 0.58 : 0.36) + follow * -0.18)
+      this.body.rotation.x += wind * -0.08 + cut * 0.12
+      this.rightShoulder.rotation.x = blend(this.rightShoulder.rotation.x, -1.35 + cut * 2.35, Math.min(1, wind + cut + follow))
+      this.rightShoulder.rotation.z = sign * (-0.78 * wind + 0.92 * cut) + (this.attackCombo === 3 ? 0.35 * cut : 0)
+      this.rightShoulder.userData.elbow.rotation.x = -0.35 + cut * 0.9
+      this.leftShoulder.rotation.x = -0.55 + cut * 0.9
+      this.leftShoulder.rotation.z = 0.3 + cut * 0.22
+      this.leftHip.rotation.x = -0.18 - cut * 0.2
+      this.rightHip.rotation.x = 0.12 + cut * 0.12
+      this.weapon.rotation.z = -sign * (wind * 0.45 + cut * 0.85)
+      this.weapon.rotation.x = 0.18 + cut * 0.22
+    } else {
+      this.weapon.rotation.x = 0
+      this.weapon.rotation.z = 0
+    }
+
+    // Casting raises the weapon arm and gathers magic near the chest.
+    if (this.castTime > 0) {
+      const t = 1 - this.castTime / this.castDuration
+      const gather = Math.sin(Math.PI * smooth(0.05, 0.9, t))
+      this.rightShoulder.rotation.x = blend(this.rightShoulder.rotation.x, -1.55, 0.82)
+      this.rightShoulder.rotation.z = blend(this.rightShoulder.rotation.z, 0.45, 0.82)
+      this.leftShoulder.rotation.x = blend(this.leftShoulder.rotation.x, -1.15, 0.72)
+      this.leftShoulder.rotation.z = blend(this.leftShoulder.rotation.z, -0.45, 0.72)
+      this.body.rotation.x -= gather * 0.08
+      this.head.rotation.x -= gather * 0.12
+      this.aura.material.opacity = 0.42 + gather * 0.48
+      this.aura.scale.setScalar(1 + gather * 0.28)
+    }
+
+    if (this.hitTime > 0) {
+      const hit = this.hitTime / 0.22
+      this.body.rotation.z += Math.sin(hit * Math.PI) * 0.22
+      this.body.rotation.x -= Math.sin(hit * Math.PI) * 0.16
+      this.leftShoulder.rotation.x -= hit * 0.35
+      this.rightShoulder.rotation.x -= hit * 0.35
+    }
   }
 
   dispose() {
-    this._geos.forEach((g) => g.dispose())
-    this._mats.forEach((m) => m.dispose())
+    const geometries = new Set()
+    const materials = new Set()
+    this.root.traverse((object) => {
+      if (object.geometry) geometries.add(object.geometry)
+      if (Array.isArray(object.material)) object.material.forEach((m) => materials.add(m))
+      else if (object.material) materials.add(object.material)
+    })
+    geometries.forEach((geometry) => geometry.dispose())
+    materials.forEach((material) => material.dispose())
   }
 }
