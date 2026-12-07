@@ -7,8 +7,10 @@ const DROP_TABLE = [
 ]
 
 export class InventorySystem {
-  constructor({ container }) {
+  constructor({ container, onUse = () => {}, onChange = () => {} }) {
     this.items = []
+    this.onUse = onUse
+    this.onChange = onChange
     this.container = container
     this.button = document.createElement('button')
     this.button.className = 'inventory-toggle'
@@ -52,7 +54,26 @@ export class InventorySystem {
     if (found) found.count += 1
     else this.items.push({ ...item, count: 1 })
     this.render()
+    this.onChange()
     return item
+  }
+
+  load(items = []) {
+    const allowed = new Set(DROP_TABLE.map((entry) => entry.name))
+    this.items = Array.isArray(items) ? items.filter((item) => allowed.has(item.name) && Number.isFinite(item.count) && item.count > 0).map((item) => ({ ...DROP_TABLE.find((entry) => entry.name === item.name), count: Math.floor(item.count) })) : []
+    this.render()
+  }
+
+  getSaveData() { return this.items.map(({ name, count }) => ({ name, count })) }
+
+  consume(name) {
+    const item = this.items.find((entry) => entry.name === name)
+    if (!item || item.count < 1) return false
+    item.count -= 1
+    if (item.count <= 0) this.items = this.items.filter((entry) => entry !== item)
+    this.render()
+    this.onChange()
+    return true
   }
 
   toggle() { this.panel.classList.toggle('open') }
@@ -78,6 +99,14 @@ export class InventorySystem {
       const count = document.createElement('small')
       count.textContent = item.rarity + ' · ×' + item.count
       slot.append(icon, name, count)
+      if (item.name === '回廊の薬草' || item.name === '魔力の結晶') {
+        const use = document.createElement('button')
+        use.type = 'button'
+        use.className = 'inventory-use'
+        use.textContent = '使う'
+        use.addEventListener('click', () => this.onUse(item.name))
+        slot.append(use)
+      }
       this.grid.append(slot)
     }
   }
