@@ -40,6 +40,10 @@ export class Player {
     this.yaw = 0
     this.grounded = true
     this.speed = 0 // 水平方向の速さ
+    this.wallNormal = new THREE.Vector3()
+    this.wallContact = false
+    this.wallRunning = false
+    this.wallClimbing = false
     this.state = 'idle' // 'idle' | 'run' | 'dash' | 'jump' | 'fall'
 
     // 位置と向きを持つ入れ物。見た目(model.root)はこの子として付ける。
@@ -67,6 +71,8 @@ export class Player {
     this.yaw = this.config.spawnYaw
     this.grounded = true
     this.speed = 0
+    this.wallNormal.set(0, 0, 0)
+    this.wallContact = this.wallRunning = this.wallClimbing = false
     this.state = 'idle'
     this._sync()
   }
@@ -78,8 +84,7 @@ export class Player {
    */
   update(dt, input, camYaw) {
     const c = this.config
-
-    // カメラ基準の方向: 前=(-sin,-cos)、右=(cos,-sin)
+    const step = Math.min(dt, 0.05)
     const s = Math.sin(camYaw)
     const co = Math.cos(camYaw)
     let dx = co * input.move.x - s * input.move.y
@@ -88,77 +93,106 @@ export class Player {
     const hasInput = len > 0.001
     if (hasInput) { dx /= len; dz /= len }
     const mag = Math.min(1, len)
-
-    // 水平方向: 目標の速度へ近づける
     const dashing = input.dashHeld && hasInput
     const target = hasInput ? (dashing ? c.dashSpeed : c.walkSpeed) * mag : 0
-    const rate = (hasInput ? c.accel : c.decel) * (this.grounded ? 1 : c.airControl) * dt
+    const rate = (hasInput ? c.accel : c.decel) * (this.grounded ? 1 : c.airControl) * step
     const ex = dx * target - this.vx
     const ez = dz * target - this.vz
     const el = Math.hypot(ex, ez)
-    if (el > rate) {
-      this.vx += (ex / el) * rate
-      this.vz += (ez / el) * rate
-    } else {
-      this.vx = dx * target
-      this.vz = dz * target
-    }
-    if (hasInput) this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), 1 - Math.exp(-c.turnRate * dt))
+    if (el > rate) { this.vx += ex / el * rate; this.vz += ez / el * rate }
+    else { this.vx = dx * target; this.vz = dz * target }
 
-    // ジャンプ(地面にいるときだけ)
-    if (input.consumeJump() && this.grounded) {
-      this.vy = c.jumpSpeed
-      this.grounded = false
-    }
-
-    // 位置の更新
-    this.vy -= c.gravity * dt
-    this.position.x += this.vx * dt
-    this.position.z += this.vz * dt
-
-    // 1F石造回廊の壁・柱との簡易キャラクター衝突。
-    // 壁の内側で移動を止め、柱は押し戻して通り抜けを防ぐ。
     const room = { minX: -22.65, maxX: 22.65, minZ: -27.0, maxZ: 23.0 }
+    const pillarRadius = 1.28
+    this.position.x += this.vx * step
+    this.position.z += this.vz * step
     this.position.x = Math.max(room.minX, Math.min(room.maxX, this.position.x))
     this.position.z = Math.max(room.minZ, Math.min(room.maxZ, this.position.z))
-    const pillarRadius = 1.28
-    for (const px of [-19.5, 19.5]) {
-      for (const pz of [-20, -8, 4, 16]) {
-        const ox = this.position.x - px
-        const oz = this.position.z - pz
-        const distance = Math.hypot(ox, oz)
-        if (distance < pillarRadius) {
-          if (distance > 0.0001) {
-            const push = (pillarRadius - distance) / distance
-            this.position.x += ox * push
-            this.position.z += oz * push
-          } else {
-            this.position.x += pillarRadius
-          }
-        }
+    for (const px of [-19.5, 19.5]) for (const pz of [-20, -8, 4, 16]) {
+      const ox = this.position.x - px, oz = this.position.z - pz
+      const distance = Math.hypot(ox, oz)
+      if (distance < pillarRadius && distance > 0.0001) {
+        const push = (pillarRadius - distance) / distance
+        this.position.x += ox * push
+        this.position.z += oz * push
       }
     }
     this.position.x = Math.max(room.minX, Math.min(room.maxX, this.position.x))
     this.position.z = Math.max(room.minZ, Math.min(room.maxZ, this.position.z))
 
-    this.position.y += this.vy * dt
+    // Detect the actual inside faces of the four stone walls.
+    const sideContact = Math.abs(this.position.x) >= 21.95
+    const endContact = this.position.z <= -26.25 || this.position.z >= 22.25
+    const wallContact = sideContact || endContact
+    const wallNormal = new THREE.Vector3(
+      sideContact ? (this.position.x > 0 ? -1 : 1) : 0,
+      0,
+      !sideContact && endContact ? (this.position.z < 0 ? 1 : -1) : 0
+    )
+    this.wallNormal.copy(wallNormal)
+    this.wallContact = wallContact
+    const alongWallSpeed = sideContact ? Math.abs(this.vz) : Math.abs(this.vx)
+    this.wallRunning = wallContact && dashing && alongWallSpeed > 2.6 && !input.climbHeld
+    this.wallClimbing = wallContact && input.climbHeld
+
+    // Gravity is ALWAYS applied. Climbing adds a limited upward force; it never switches gravity off.
+    this.vy -= c.gravity * step
+    if (this.wallClimbing) {
+      this.vy += (c.gravity + 19) * step
+      this.vy = Math.min(this.vy, 3.6)
+      this.grounded = false
+    } else if (this.wallRunning) {
+      // Wall-running does not cancel gravity: the character gradually drops while sprinting along the wall.
+      this.vy = Math.max(this.vy, -8.5)
+      this.grounded = false
+    }
+
+    if (input.consumeJump()) {
+      if (wallContact && (this.wallClimbing || this.wallRunning || !this.grounded)) {
+        this.vx += wallNormal.x * 5.2
+        this.vz += wallNormal.z * 5.2
+        this.vy = c.jumpSpeed * 0.92
+        this.wallClimbing = false
+        this.wallRunning = false
+        this.grounded = false
+      } else if (this.grounded) {
+        this.vy = c.jumpSpeed
+        this.grounded = false
+      }
+    }
+
+    this.position.y += this.vy * step
     if (this.position.y <= 0) {
       this.position.y = 0
       this.vy = 0
       this.grounded = true
+    } else {
+      this.grounded = false
     }
+    // The first-floor corridor walls end at the ceiling. Keep the player below the vault.
+    if (this.position.y > 9.45) {
+      this.position.y = 9.45
+      this.vy = Math.min(0, this.vy)
+      this.wallClimbing = false
+    }
+
+    if (hasInput) this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), 1 - Math.exp(-c.turnRate * step))
+    if (this.wallClimbing || this.wallRunning) {
+      const tangent = sideContact ? new THREE.Vector3(0, 0, Math.sign(this.vz || dz || 1)) : new THREE.Vector3(Math.sign(this.vx || dx || 1), 0, 0)
+      this.yaw = lerpAngle(this.yaw, Math.atan2(tangent.x, tangent.z), 1 - Math.exp(-8 * step))
+    }
+
     const b = c.bounds
     this.position.x = Math.max(-b, Math.min(b, this.position.x))
     this.position.z = Math.max(-b, Math.min(b, this.position.z))
-
-    // 状態
     this.speed = Math.hypot(this.vx, this.vz)
-    if (!this.grounded) this.state = this.vy > 0 ? 'jump' : 'fall'
+    if (this.wallClimbing) this.state = 'climb'
+    else if (this.wallRunning) this.state = 'wallrun'
+    else if (!this.grounded) this.state = this.vy > 0 ? 'jump' : 'fall'
     else if (this.speed > 0.5) this.state = dashing ? 'dash' : 'run'
     else this.state = 'idle'
-
     this._sync()
-    this.model.update(dt, this)
+    this.model.update(step, this)
   }
 
   playAttack(combo = 1) {
