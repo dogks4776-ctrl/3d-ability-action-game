@@ -5,7 +5,8 @@ const SKILLS = [
 ]
 
 export class SkillSystem {
-  constructor({ container }) {
+  constructor({ container, onChange = () => {} }) {
+    this.onChange = onChange
     this.skillPoints = 0
     this.levels = { sword: 0, magic: 0, guard: 0 }
     this.button = document.createElement('button')
@@ -34,6 +35,12 @@ export class SkillSystem {
     this.render()
   }
 
+  load(data = {}) {
+    this.skillPoints = Number.isFinite(data.skillPoints) ? Math.max(0, Math.floor(data.skillPoints)) : 0
+    for (const id of ['sword', 'magic', 'guard']) this.levels[id] = Number.isFinite(data.levels?.[id]) ? Math.max(0, Math.min(5, Math.floor(data.levels[id]))) : 0
+    this.render()
+  }
+  getSaveData() { return { skillPoints: this.skillPoints, levels: { ...this.levels } } }
   toggle() { this.panel.classList.toggle('open') }
   close() { this.panel.classList.remove('open') }
 
@@ -43,6 +50,7 @@ export class SkillSystem {
     this.skillPoints -= 1
     this.levels[id] += 1
     this.render()
+    this.onChange()
   }
 
   render() {
