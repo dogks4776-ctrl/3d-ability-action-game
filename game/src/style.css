@@ -311,3 +311,21 @@ body {
   .battle-controls { bottom: max(18px, env(safe-area-inset-bottom)); }
   .battle-status { width: min(270px, 30vw); }
 }
+
+
+/* On-device touch settings: adjustable look sensitivity and mirrored controls */
+.touch-settings-button{position:absolute;right:max(18px,env(safe-area-inset-right));top:calc(max(18px,env(safe-area-inset-top)) + 212px);z-index:8;pointer-events:auto;padding:8px 12px;border:1px solid #9ec8e899;border-radius:10px;background:#17283aee;color:#e1f2ff;font:700 12px inherit;touch-action:manipulation}
+.touch-settings{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:18px;background:#050914dd;backdrop-filter:blur(12px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s,visibility .18s}
+.touch-settings.open{opacity:1;visibility:visible;pointer-events:auto}
+.touch-settings-card{width:min(420px,calc(100vw - 32px));padding:22px;border:1px solid #8dbde899;border-radius:18px;background:linear-gradient(145deg,#24364a,#101725);box-shadow:0 24px 90px #000b;color:#f2f7ff}
+.touch-settings-title{margin-bottom:20px;color:#d9edff;font-size:14px;font-weight:900;letter-spacing:.1em}
+.touch-sensitivity-label{display:block;margin-bottom:5px;color:#cbd9eb;font-size:13px}
+.touch-sensitivity-value{display:block;margin-bottom:8px;color:#f5d99c;font-size:20px;font-weight:900}
+.touch-sensitivity{display:block;width:100%;height:34px;margin:4px 0 18px;accent-color:#a9d8ff;touch-action:pan-x}
+.touch-handed-button,.touch-settings-close{width:100%;min-height:48px;margin-top:10px;padding:10px;border:1px solid #9ec8e888;border-radius:11px;background:#263e57;color:#f0f7ff;font:700 13px inherit;touch-action:manipulation}
+.touch-settings-close{background:#4a3b2d;border-color:#d4b77c88;color:#ffe6b5}
+.touch-ui.left-handed .touch-stick{left:auto;right:var(--edge-r)}
+.touch-ui.left-handed .touch-jump{right:auto;left:var(--edge-l)}
+.touch-ui.left-handed .touch-dash{right:auto;left:calc(var(--edge-l) + var(--btn) * 1.2 + 14px)}
+.touch-ui.left-handed .touch-settings-button{right:auto;left:max(18px,env(safe-area-inset-left))}
+@media(max-width:600px){.touch-settings-button{top:calc(max(18px,env(safe-area-inset-top)) + 202px);padding:7px 10px}.touch-settings-card{padding:18px}}
