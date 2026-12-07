@@ -34,6 +34,7 @@ export class BattleSystem {
     this.xpToNext = 100
     this.gold = 0
     this.floorCleared = false
+    this.respawnInvulnerability = 0
     this.saveSystem = new SaveSystem()
     this.saveClock = 0
     const saveAfterChange = () => this._saveProgress()
@@ -458,17 +459,12 @@ export class BattleSystem {
         shock.position.copy(boss.root.position).add(new THREE.Vector3(0, 0.18, 0))
         this.scene.add(shock)
         this.effects.push({ mesh: shock, life: 0.65, max: 0.65, kind: 'slash' })
-        if (distance < (boss.enraged ? 7.2 : 6.2)) {
+        if (distance < (boss.enraged ? 7.2 : 6.2) && this.respawnInvulnerability <= 0) {
           const slamDamage = boss.enraged ? 30 : 22
           this.hp = Math.max(0, this.hp - Math.max(1, Math.round(slamDamage * this.equipment.damageTakenMultiplier * this.skills.damageTakenMultiplier)))
           this._updateBars()
           this._say('守護者の衝撃波を受けた！')
-          if (this.hp <= 0) {
-            this.hp = 100
-            this.player.reset()
-            this._updateBars()
-            this._say('力尽きた… 回廊の入口に戻された')
-          }
+          if (this.hp <= 0) this._handleDefeat()
         }
       }
     } else if (boss.attackPhase === 'slam' && boss.attackClock > 1.25) {
@@ -477,6 +473,16 @@ export class BattleSystem {
       boss.arms.forEach((arm) => { arm.rotation.x = 0 })
     }
     boss.root.position.y = Math.sin(this.elapsed * 1.8) * 0.045
+  }
+
+  _handleDefeat() {
+    this.hp = this.maxHp
+    this.mana = this.maxMana
+    this.respawnInvulnerability = 3
+    this.player.reset()
+    this._updateBars()
+    this._saveProgress()
+    this._say('力尽きた… HP・MPを回復して入口から再挑戦！')
   }
 
   _confirmHit() {
@@ -561,6 +567,7 @@ export class BattleSystem {
 
   update(dt) {
     this.elapsed += dt
+    this.respawnInvulnerability = Math.max(0, this.respawnInvulnerability - dt)
     this.saveClock += dt
     if (this.saveClock >= 8) { this.saveClock = 0; this._saveProgress() }
     this.attackCooldown = Math.max(0, this.attackCooldown - dt)
@@ -593,18 +600,13 @@ export class BattleSystem {
         enemy.root.position.x += dx / Math.max(distance, 0.001) * speed * dt
         enemy.root.position.z += dz / Math.max(distance, 0.001) * speed * dt
         enemy.root.rotation.y = Math.atan2(dx, dz)
-      } else if (enemy.attackClock > 1.15 && enemy.hitCooldown <= 0) {
+      } else if (enemy.attackClock > 1.15 && enemy.hitCooldown <= 0 && this.respawnInvulnerability <= 0) {
         enemy.attackClock = 0
         enemy.hitCooldown = 0.8
         this.hp = Math.max(0, this.hp - Math.max(1, Math.round(8 * this.equipment.damageTakenMultiplier)))
         this._updateBars()
         this._say('攻撃を受けた！')
-        if (this.hp <= 0) {
-          this.hp = 100
-          this.player.reset()
-          this._say('力尽きた… 回廊の入口に戻された')
-          this._updateBars()
-        }
+        if (this.hp <= 0) this._handleDefeat()
       }
       const walkWave = moving ? Math.sin(this.elapsed * 10 + enemy.phase) : Math.sin(this.elapsed * 2 + enemy.phase) * 0.12
       enemy.root.position.y = Math.sin(this.elapsed * 2.2 + enemy.phase) * 0.035
