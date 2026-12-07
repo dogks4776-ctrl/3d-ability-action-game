@@ -23,7 +23,7 @@ function showFatal(message) {
 function createHint() {
   const el = document.createElement('div')
   el.className = 'hint'
-  el.textContent = 'クリックで視点操作 / WASD 移動 / J 斬撃 / K 火球 / V 視点切替 / Shift ダッシュ / Space ジャンプ'
+  el.textContent = 'クリックで視点操作 / WASD 移動 / J 斬撃 / K 火球 / V 視点切替 / Shift ダッシュ・壁走り / E 壁登り / Space ジャンプ・壁蹴り'
   container.appendChild(el)
   return el
 }
