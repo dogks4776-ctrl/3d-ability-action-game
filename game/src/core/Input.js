@@ -222,7 +222,7 @@ export class Input {
     }
 
     // 意図しないスクロール・拡大・長押しメニューを防ぐ
-    this._stop = (e) => e.preventDefault()
+    this._stop = (e) => { if (e.target === sensitivity) return; e.preventDefault() }
     this._touchOpts = { passive: false }
 
     this.canvas.addEventListener('pointerdown', this._onTouchDown)
