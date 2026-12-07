@@ -12,7 +12,8 @@ const GEAR = {
 }
 
 export class EquipmentSystem {
-  constructor({ container }) {
+  constructor({ container, onChange = () => {} }) {
+    this.onChange = onChange
     this.equipped = { weapon: GEAR.weapon[0], armor: GEAR.armor[0] }
     this.attackMultiplier = 1
     this.damageTakenMultiplier = 1
@@ -32,6 +33,16 @@ export class EquipmentSystem {
     this.panel.addEventListener('pointerdown', (event) => { if (event.target === this.panel) this.close() })
     this.render()
   }
+  load(data = {}) {
+    for (const type of ['weapon', 'armor']) {
+      const found = GEAR[type].find((item) => item.id === data[type])
+      if (found) this.equipped[type] = found
+    }
+    this.attackMultiplier = 1 + this.equipped.weapon.attack
+    this.damageTakenMultiplier = 1 - this.equipped.armor.defense
+    this.render()
+  }
+  getSaveData() { return { weapon: this.equipped.weapon.id, armor: this.equipped.armor.id } }
   toggle() { this.panel.classList.toggle('open') }
   close() { this.panel.classList.remove('open') }
   render() {
@@ -72,6 +83,7 @@ export class EquipmentSystem {
     this.attackMultiplier = 1 + this.equipped.weapon.attack
     this.damageTakenMultiplier = 1 - this.equipped.armor.defense
     this.render()
+    this.onChange()
   }
   dispose() { this.button.remove(); this.panel.remove() }
 }
