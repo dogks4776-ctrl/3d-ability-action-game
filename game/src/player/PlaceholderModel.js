@@ -114,7 +114,6 @@ export class PlaceholderModel {
     const elbow = this._joint(pivot, [0, -0.48, 0])
     pivot.userData.elbow = elbow
     this._box(elbow, [0.23, 0.38, 0.25], [0, -0.19, 0], this.materials.dark)
-    this._box(elbow, [0.23, 0.38, 0.25], [0, -0.19, 0], this.materials.armor)
     this._sphere(elbow, 0.13, [0, -0.4, 0.015], this.materials.armor)
     const wrist = this._joint(elbow, [0, -0.42, 0.02])
     pivot.userData.wrist = wrist
@@ -221,6 +220,30 @@ export class PlaceholderModel {
       this.rightShoulder.rotation.x = blend(this.rightShoulder.rotation.x, -0.82, air)
       this.leftHip.userData.knee.rotation.x = blend(this.leftHip.userData.knee.rotation.x, 0.48, air)
       this.rightHip.userData.knee.rotation.x = blend(this.rightHip.userData.knee.rotation.x, 0.62, air)
+    }
+
+    // Wall traversal uses a compact, three-point climbing pose with both knees tucked.
+    if (player.state === 'climb' || player.state === 'wallrun') {
+      const climbing = player.state === 'climb'
+      const cycle = Math.sin(this.clock * (climbing ? 5.2 : 10.5))
+      this.body.rotation.x = -0.16
+      this.body.rotation.z = player.wallNormal?.x ? player.wallNormal.x * -0.12 : 0
+      this.head.rotation.x = -0.12
+      this.leftShoulder.rotation.x = -1.45 + cycle * 0.16
+      this.rightShoulder.rotation.x = -1.25 - cycle * 0.16
+      this.leftShoulder.rotation.z = -0.3
+      this.rightShoulder.rotation.z = 0.3
+      this.leftShoulder.userData.elbow.rotation.x = -0.72
+      this.rightShoulder.userData.elbow.rotation.x = -0.78
+      this.leftShoulder.userData.wrist.rotation.x = 0.12
+      this.rightShoulder.userData.wrist.rotation.x = -0.12
+      this.leftHip.rotation.x = -0.58 + cycle * 0.2
+      this.rightHip.rotation.x = -0.42 - cycle * 0.2
+      this.leftHip.userData.knee.rotation.x = 0.92 + Math.max(0, cycle) * 0.18
+      this.rightHip.userData.knee.rotation.x = 0.82 + Math.max(0, -cycle) * 0.18
+      this.leftHip.userData.ankle.rotation.x = -0.22
+      this.rightHip.userData.ankle.rotation.x = -0.18
+      this.weapon.rotation.z = 0.16
     }
 
     // Three-hit combo: wind-up, directional cut, follow-through and recovery.
