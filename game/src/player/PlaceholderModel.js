@@ -144,14 +144,27 @@ export class PlaceholderModel {
 
   update(dt, player) {
     this.clock += dt
+    // Capture the current pose, then ease every joint toward the newly calculated pose.
+    // This removes hard snaps when starting/stopping, jumping, landing and chaining attacks.
+    const poseNodes = [
+      this.body, this.head, this.leftHip, this.rightHip,
+      this.leftHip.userData.knee, this.rightHip.userData.knee,
+      this.leftShoulder, this.rightShoulder,
+      this.leftShoulder.userData.elbow, this.rightShoulder.userData.elbow,
+      this.weapon,
+    ]
+    const previousPose = poseNodes.map((node) => node.rotation.clone())
+    this.locomotionBlend = THREE.MathUtils.damp(this.locomotionBlend ?? 0, player.speed > 0.35 ? 1 : 0, 10, dt)
+    this.airBlend = THREE.MathUtils.damp(this.airBlend ?? 0, player.grounded ? 0 : 1, 14, dt)
+    this.dashBlend = THREE.MathUtils.damp(this.dashBlend ?? 0, player.state === 'dash' ? 1 : 0, 12, dt)
     this.attackTime = Math.max(0, this.attackTime - dt)
     this.castTime = Math.max(0, this.castTime - dt)
     this.hitTime = Math.max(0, this.hitTime - dt)
 
-    const moving = player.speed > 0.35
-    const dash = player.state === 'dash'
-    const airborne = !player.grounded
-    const runPhase = this.clock * (dash ? 15 : 10.5)
+    const moving = this.locomotionBlend > 0.015
+    const dash = this.dashBlend > 0.015
+    const airborne = this.airBlend > 0.015
+    const runPhase = this.clock * (10.5 + this.dashBlend * 4.5)
     const wave = Math.sin(runPhase)
     const blend = (a, b, t) => a + (b - a) * t
     const smooth = (a, b, x) => {
@@ -160,10 +173,10 @@ export class PlaceholderModel {
     }
 
     // Idle breathing and stride blend smoothly instead of snapping between poses.
-    const locomotion = moving ? 1 : 0
+    const locomotion = this.locomotionBlend
     const breath = Math.sin(this.clock * 2.2)
     this.body.position.y = breath * 0.018 + Math.abs(wave) * locomotion * 0.025
-    this.body.rotation.x = (dash ? 0.32 : 0.035) * locomotion + Math.sin(this.clock * 1.4) * 0.012
+    this.body.rotation.x = (0.035 + this.dashBlend * 0.285) * locomotion + Math.sin(this.clock * 1.4) * 0.012
     this.body.rotation.z = moving ? Math.sin(runPhase * 0.5) * 0.045 : Math.sin(this.clock * 1.1) * 0.012
     this.body.rotation.y = moving ? Math.sin(runPhase * 0.5) * 0.045 : 0
     this.head.rotation.x = Math.sin(this.clock * 1.7) * 0.025
@@ -179,19 +192,20 @@ export class PlaceholderModel {
     this.rightShoulder.rotation.z = moving ? 0.08 : 0.16
     this.rightShoulder.userData.elbow.rotation.x = moving ? 0.12 : -0.18
     this.rig.position.y = airborne ? Math.sin(this.clock * 12) * 0.012 : Math.abs(wave) * locomotion * 0.035
-    this.rig.rotation.z = dash ? -0.045 : 0
+    this.rig.rotation.z = -this.dashBlend * 0.045
     this.aura.material.opacity = 0.34 + Math.sin(this.clock * 3.4) * 0.1
     this.aura.scale.setScalar(1 + Math.sin(this.clock * 2.6) * 0.035)
 
     if (airborne) {
       const rising = player.vy > 0
-      this.body.rotation.x = rising ? -0.12 : 0.2
-      this.leftHip.rotation.x = -0.28
-      this.rightHip.rotation.x = -0.42
-      this.leftShoulder.rotation.x = -0.72
-      this.rightShoulder.rotation.x = -0.82
-      this.leftHip.userData.knee.rotation.x = 0.48
-      this.rightHip.userData.knee.rotation.x = 0.62
+      const air = this.airBlend
+      this.body.rotation.x = blend(this.body.rotation.x, rising ? -0.12 : 0.2, air)
+      this.leftHip.rotation.x = blend(this.leftHip.rotation.x, -0.28, air)
+      this.rightHip.rotation.x = blend(this.rightHip.rotation.x, -0.42, air)
+      this.leftShoulder.rotation.x = blend(this.leftShoulder.rotation.x, -0.72, air)
+      this.rightShoulder.rotation.x = blend(this.rightShoulder.rotation.x, -0.82, air)
+      this.leftHip.userData.knee.rotation.x = blend(this.leftHip.userData.knee.rotation.x, 0.48, air)
+      this.rightHip.userData.knee.rotation.x = blend(this.rightHip.userData.knee.rotation.x, 0.62, air)
     }
 
     // Three-hit combo: wind-up, directional cut, follow-through and recovery.
@@ -238,6 +252,15 @@ export class PlaceholderModel {
       this.leftShoulder.rotation.x -= hit * 0.35
       this.rightShoulder.rotation.x -= hit * 0.35
     }
+
+    // Frame-rate-independent pose easing keeps attacks responsive but avoids robotic snapping.
+    const poseEase = 1 - Math.exp(-25 * Math.min(dt, 0.05))
+    poseNodes.forEach((node, index) => {
+      const from = previousPose[index]
+      node.rotation.x = THREE.MathUtils.lerp(from.x, node.rotation.x, poseEase)
+      node.rotation.y = THREE.MathUtils.lerp(from.y, node.rotation.y, poseEase)
+      node.rotation.z = THREE.MathUtils.lerp(from.z, node.rotation.z, poseEase)
+    })
   }
 
   dispose() {
