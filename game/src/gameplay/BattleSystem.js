@@ -297,15 +297,32 @@ export class BattleSystem {
     const direction = new THREE.Vector3(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw)).normalize()
     const mesh = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.34, 2),
-      new THREE.MeshStandardMaterial({ color: 0xffa34a, emissive: 0xff4b12, emissiveIntensity: 3.5, roughness: 0.22 })
+      new THREE.MeshStandardMaterial({ color: 0xffc36b, emissive: 0xff4b12, emissiveIntensity: 4.8, roughness: 0.18, metalness: 0.12 })
     )
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.52, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff7b32, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+    )
+    mesh.add(aura)
+    const orbitA = new THREE.Mesh(
+      new THREE.TorusGeometry(0.58, 0.035, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9 })
+    )
+    orbitA.rotation.x = Math.PI / 2.5
+    mesh.add(orbitA)
+    const orbitB = new THREE.Mesh(
+      new THREE.TorusGeometry(0.68, 0.022, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff5b24, transparent: true, opacity: 0.78 })
+    )
+    orbitB.rotation.y = Math.PI / 2.2
+    mesh.add(orbitB)
     mesh.position.copy(this.player.position).add(new THREE.Vector3(0, 1.55, 0)).addScaledVector(direction, 1.1)
     this.scene.add(mesh)
-    const light = new THREE.PointLight(0xff722d, 4, 7)
+    const light = new THREE.PointLight(0xff722d, 6, 9)
     mesh.add(light)
-    this.projectiles.push({ mesh, direction, speed: 24, life: 2.2, damage: 55 * this.equipment.attackMultiplier * this.skills.magicMultiplier, trailClock: 0 })
+    this.projectiles.push({ mesh, aura, orbitA, orbitB, light, direction, speed: 27, life: 2.2, damage: 55 * this.equipment.attackMultiplier * this.skills.magicMultiplier, trailClock: 0 })
     this.quests.advance('apprentice')
-    this._burst(this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff8b42, 0.55)
+    this._burst(this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff8b42, 0.72)
     this._say('ファイアボール！')
     this._updateBars()
   }
@@ -561,6 +578,25 @@ export class BattleSystem {
     }
   }
 
+  _spellImpact(position, size = 1) {
+    const shockwave = new THREE.Mesh(
+      new THREE.TorusGeometry(size * 0.48, size * 0.045, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffc36b, transparent: true, opacity: 0.95 })
+    )
+    shockwave.position.copy(position)
+    shockwave.rotation.x = Math.PI / 2
+    this.scene.add(shockwave)
+    this.effects.push({ mesh: shockwave, life: 0.42, max: 0.42, kind: 'shockwave' })
+
+    const flare = new THREE.Mesh(
+      new THREE.SphereGeometry(size * 0.28, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffe0a1, transparent: true, opacity: 0.88, wireframe: true })
+    )
+    flare.position.copy(position)
+    this.scene.add(flare)
+    this.effects.push({ mesh: flare, life: 0.24, max: 0.24, kind: 'burst' })
+  }
+
   _grantRewards(exp, gold) {
     this.xp += exp
     this.gold += gold
@@ -689,11 +725,16 @@ export class BattleSystem {
       p.mesh.position.addScaledVector(p.direction, p.speed * dt)
       p.mesh.rotation.x += dt * 5
       p.mesh.rotation.y += dt * 7
+      p.orbitA.rotation.z += dt * 8
+      p.orbitB.rotation.x -= dt * 6
+      const pulse = 1 + Math.sin(this.elapsed * 24) * 0.1
+      p.aura.scale.setScalar(pulse)
+      p.light.intensity = 5.5 + Math.sin(this.elapsed * 28) * 1.2
       p.trailClock -= dt
       if (p.trailClock <= 0) {
         const trail = new THREE.Mesh(
-          new THREE.SphereGeometry(0.105, 7, 6),
-          new THREE.MeshBasicMaterial({ color: 0xff8b42, transparent: true, opacity: 0.78 })
+          new THREE.SphereGeometry(0.13, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0xffb15c, transparent: true, opacity: 0.86 })
         )
         trail.position.copy(p.mesh.position)
         this.scene.add(trail)
@@ -710,20 +751,27 @@ export class BattleSystem {
         if (!enemy.alive) continue
         if (p.mesh.position.distanceTo(enemy.root.position.clone().add(new THREE.Vector3(0, 1.4, 0))) < 1.15) {
           this._damageEnemy(enemy, p.damage)
-          this._burst(p.mesh.position, 0xff9b45, 1.1)
+          this._burst(p.mesh.position, 0xff9b45, 1.45)
+          this._spellImpact(p.mesh.position, 1.35)
           hit = true
           break
         }
       }
       if (!hit && this.boss?.alive && p.mesh.position.distanceTo(this.boss.root.position.clone().add(new THREE.Vector3(0, 3.2, 0))) < 2.1) {
         this._damageBoss(p.damage)
-        this._burst(p.mesh.position, 0xff9b45, 1.5)
+        this._burst(p.mesh.position, 0xff9b45, 1.8)
+        this._spellImpact(p.mesh.position, 1.7)
         hit = true
       }
       if (hit || p.life <= 0) {
         this.scene.remove(p.mesh)
-        p.mesh.geometry.dispose()
-        p.mesh.material.dispose()
+        p.mesh.traverse((child) => {
+          if (child.geometry) child.geometry.dispose()
+          if (child.material) {
+            const materials = Array.isArray(child.material) ? child.material : [child.material]
+            materials.forEach((material) => material.dispose())
+          }
+        })
         this.projectiles.splice(i, 1)
       }
     }
@@ -737,6 +785,7 @@ export class BattleSystem {
       }
       const scale = fx.kind === 'slash' ? 0.8 + t * 0.9
         : fx.kind === 'ring' ? 0.55 + t * 2.0
+        : fx.kind === 'shockwave' ? 0.35 + t * 3.1
         : fx.kind === 'spark' ? 1 - t * 0.72
         : fx.kind === 'trail' ? 0.35 + t * 0.9
         : 0.5 + t * 2.2
