@@ -387,3 +387,11 @@ body {
 .quest-entry button:disabled{opacity:.55;filter:saturate(.5)}
 .quest-note{margin:14px 0 0;color:#9eacbf;font-size:11px;text-align:center}
 @media(max-width:600px){.quest-toggle{top:calc(max(18px,env(safe-area-inset-top)) + 258px);padding:8px 11px}.quest-card{padding:16px}.quest-entry{padding:11px}}
+
+/* Wall traversal touch action */
+.touch-climb {
+  right: calc(var(--edge-r) + var(--btn) * 1.2 + 14px);
+  bottom: calc(var(--edge-b) + var(--btn) * 1.05 + 12px);
+  border-color: rgba(116, 221, 255, 0.72);
+  background: rgba(25, 105, 150, 0.32);
+}
