@@ -60,7 +60,7 @@ export class BattleSystem {
       <div class="clear-overlay"><div class="clear-card"><div class="clear-kicker">FLOOR 1 COMPLETE</div><h2>階層クリア！</h2><p>石守の巨兵を撃破した！</p><div class="clear-rewards"><span>獲得 EXP <b class="clear-xp">+250</b></span><span>獲得 GOLD <b class="clear-gold">+100 G</b></span></div><button class="clear-continue">報酬を受け取る</button></div></div>
       <div class="boss-status"><div class="boss-title">FLOOR GUARDIAN <b>石守の巨兵</b></div><div class="boss-bar"><i class="boss-fill"></i></div></div>
       <div class="battle-status"><div class="battle-bar-label">HP <b class="hp-value">100</b></div><div class="battle-bar"><i class="hp-fill"></i></div><div class="battle-bar-label mana-label">MP <b class="mp-value">100</b></div><div class="battle-bar mana"><i class="mp-fill"></i></div></div>
-      <div class="battle-center"><span class="battle-crosshair">✦</span><span class="battle-target"></span></div>
+      <div class="battle-center"><span class="battle-crosshair">✦</span><span class="battle-target"></span></div><div class="hit-confirm" aria-hidden="true">✦</div>
       <div class="battle-combo" aria-live="polite"></div><div class="battle-controls"><button class="battle-action melee-btn">連撃 <small>J</small></button><button class="battle-action spell-btn">火球 <small>K</small></button><button class="battle-action view-btn">TPS / FPS <small>V</small></button></div>
       <div class="battle-message" aria-live="polite">魔物をすべて倒せ！</div>
     `
@@ -243,6 +243,7 @@ export class BattleSystem {
 
   _damageEnemy(enemy, amount) {
     enemy.hp = Math.max(0, enemy.hp - amount)
+    this._confirmHit()
     enemy.hitFlash = 0.16
     enemy.emissiveMaterials.forEach(({ material }) => { material.emissive.setHex(0x8b301c); material.emissiveIntensity = 2.2 })
     enemy.healthFill.scale.x = Math.max(0.001, enemy.hp / enemy.maxHp)
@@ -325,6 +326,7 @@ export class BattleSystem {
     const boss = this.boss
     if (!boss?.alive) return
     boss.hp = Math.max(0, boss.hp - amount)
+    this._confirmHit()
     boss.hitFlash = 0.13
     boss.body.material.emissive.setHex(0x8b301c)
     boss.body.material.emissiveIntensity = 1.8
@@ -400,11 +402,49 @@ export class BattleSystem {
     boss.root.position.y = Math.sin(this.elapsed * 1.8) * 0.045
   }
 
+  _confirmHit() {
+    const marker = this.hud?.querySelector('.hit-confirm')
+    if (!marker) return
+    marker.classList.remove('show')
+    // Reflow restarts the short hit-confirm animation for rapid combo hits.
+    void marker.offsetWidth
+    marker.classList.add('show')
+    clearTimeout(this._hitConfirmTimer)
+    this._hitConfirmTimer = setTimeout(() => marker.classList.remove('show'), 190)
+  }
+
   _burst(position, color, size) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 10), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, wireframe: true }))
-    mesh.position.copy(position)
-    this.scene.add(mesh)
-    this.effects.push({ mesh, life: 0.38, max: 0.38, kind: 'burst' })
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(size * 0.42, 12, 10),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.82, wireframe: true })
+    )
+    core.position.copy(position)
+    this.scene.add(core)
+    this.effects.push({ mesh: core, life: 0.34, max: 0.34, kind: 'burst' })
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(size * 0.62, Math.max(0.025, size * 0.035), 6, 28),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })
+    )
+    ring.position.copy(position)
+    ring.rotation.x = Math.PI / 2
+    this.scene.add(ring)
+    this.effects.push({ mesh: ring, life: 0.32, max: 0.32, kind: 'ring' })
+
+    // A small radial spray gives every hit a readable direction and impact.
+    for (let i = 0; i < 7; i++) {
+      const angle = (Math.PI * 2 * i) / 7 + this.elapsed * 2
+      const velocity = new THREE.Vector3(Math.cos(angle), 0.28 + (i % 3) * 0.16, Math.sin(angle))
+        .normalize().multiplyScalar(size * (2.2 + (i % 2) * 0.8))
+      const spark = new THREE.Mesh(
+        new THREE.OctahedronGeometry(Math.max(0.045, size * 0.075), 0),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
+      )
+      spark.position.copy(position)
+      spark.rotation.set(angle, angle * 0.7, 0)
+      this.scene.add(spark)
+      this.effects.push({ mesh: spark, velocity, life: 0.24, max: 0.24, kind: 'spark' })
+    }
   }
 
   _grantRewards(exp, gold) {
@@ -530,7 +570,15 @@ export class BattleSystem {
       const fx = this.effects[i]
       fx.life -= dt
       const t = 1 - clamp(fx.life / fx.max, 0, 1)
-      fx.mesh.scale.setScalar(fx.kind === 'slash' ? 0.8 + t * 0.9 : 0.5 + t * 2.2)
+      if (fx.velocity) {
+        fx.mesh.position.addScaledVector(fx.velocity, dt)
+        fx.velocity.multiplyScalar(Math.exp(-2.8 * dt))
+      }
+      const scale = fx.kind === 'slash' ? 0.8 + t * 0.9
+        : fx.kind === 'ring' ? 0.55 + t * 2.0
+        : fx.kind === 'spark' ? 1 - t * 0.72
+        : 0.5 + t * 2.2
+      fx.mesh.scale.setScalar(scale)
       fx.mesh.material.opacity = Math.max(0, 1 - t)
       if (fx.life <= 0) {
         this.scene.remove(fx.mesh)
@@ -547,6 +595,7 @@ export class BattleSystem {
     window.removeEventListener('keydown', this._onKey)
     this.canvas.removeEventListener('pointerdown', this._onPointer)
     clearTimeout(this._messageTimer)
+    clearTimeout(this._hitConfirmTimer)
     this.hud?.remove()
     this.inventory?.dispose()
     this.equipment?.dispose()
