@@ -17,7 +17,9 @@
 const MAX_LOOK_DELTA = 250 // ブラウザの不具合による急な飛びを抑える(1回の動きの上限・px)
 const clampDelta = (v) => Math.max(-MAX_LOOK_DELTA, Math.min(MAX_LOOK_DELTA, v || 0))
 
-const TOUCH_LOOK_SCALE = 1.85 // 指1pxの動きを、マウス何px分の視点移動にするか(指のほうが動かせる範囲が狭いため)
+const TOUCH_LOOK_SCALE = 1.85 // 初期カメラ感度
+const TOUCH_LOOK_MIN = 0.7
+const TOUCH_LOOK_MAX = 3.0
 const STICK_DEADZONE = 0.08 // スティックのこれ以下の傾きは無視する
 // ダッシュボタンの動き: 'toggle' = 押すたびに入/切(スティックを離すと自動で切)、'hold' = 押している間だけ
 const DASH_BUTTON_MODE = 'toggle'
@@ -54,6 +56,8 @@ export class Input {
     this._dashLatched = false
     this._dashPressed = false
     this._dashOn = false
+    this._lookScale = TOUCH_LOOK_SCALE
+    this._leftHanded = false
 
     this._onKeyDown = (e) => {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault() // ページのスクロールを防ぐ
@@ -127,12 +131,32 @@ export class Input {
     base.appendChild(knob)
     const jump = this._makeEl('touch-btn touch-jump', 'ジャンプ')
     const dash = this._makeEl('touch-btn touch-dash', 'ダッシュ')
-    for (const b of [jump, dash]) b.setAttribute('role', 'button')
-    ui.appendChild(base)
-    ui.appendChild(dash)
-    ui.appendChild(jump)
+    const settingsButton = this._makeEl('touch-settings-button', '操作設定')
+    settingsButton.setAttribute('role', 'button')
+    settingsButton.tabIndex = 0
+    const settings = this._makeEl('touch-settings')
+    const settingsCard = this._makeEl('touch-settings-card')
+    const settingsTitle = this._makeEl('touch-settings-title', 'TOUCH CONTROL / 操作設定')
+    const sensitivityLabel = this._makeEl('touch-sensitivity-label', 'カメラ感度')
+    const sensitivityValue = this._makeEl('touch-sensitivity-value', '1.85')
+    const sensitivity = document.createElement('input')
+    sensitivity.type = 'range'
+    sensitivity.min = String(TOUCH_LOOK_MIN)
+    sensitivity.max = String(TOUCH_LOOK_MAX)
+    sensitivity.step = '0.05'
+    sensitivity.value = String(this._lookScale)
+    sensitivity.className = 'touch-sensitivity'
+    sensitivity.setAttribute('aria-label', 'カメラ感度')
+    const handedButton = this._makeEl('touch-handed-button', '左手操作に切り替え')
+    handedButton.setAttribute('role', 'button')
+    const closeSettings = this._makeEl('touch-settings-close', '閉じる')
+    closeSettings.setAttribute('role', 'button')
+    settingsCard.append(settingsTitle, sensitivityLabel, sensitivityValue, sensitivity, handedButton, closeSettings)
+    settings.appendChild(settingsCard)
+    for (const b of [jump, dash, settingsButton, handedButton, closeSettings]) b.setAttribute('aria-label', b.textContent)
+    ui.append(base, dash, jump, settingsButton, settings)
     uiParent.appendChild(ui)
-    this._ui = { root: ui, base, knob, jump, dash }
+    this._ui = { root: ui, base, knob, jump, dash, settingsButton, settings, sensitivity, sensitivityValue, handedButton, closeSettings }
 
     const isTouchPointer = (e) => e.pointerType !== 'mouse' || this.forceTouch
     const s = this._stick
@@ -155,8 +179,8 @@ export class Input {
       if (e.pointerId === s.id) {
         this._moveStick(e.clientX - s.left, e.clientY - s.top)
       } else if (e.pointerId === l.id) {
-        this._look.x += clampDelta((e.clientX - l.x) * TOUCH_LOOK_SCALE)
-        this._look.y += clampDelta((e.clientY - l.y) * TOUCH_LOOK_SCALE)
+        this._look.x += clampDelta((e.clientX - l.x) * this._lookScale)
+        this._look.y += clampDelta((e.clientY - l.y) * this._lookScale)
         l.x = e.clientX; l.y = e.clientY
       }
     }
@@ -183,6 +207,18 @@ export class Input {
       if (DASH_BUTTON_MODE === 'hold') this._dashPressed = true
       else this._dashLatched = !this._dashLatched
     }
+    this._onSettingsClick = (e) => { e.preventDefault(); e.stopPropagation(); settings.classList.add('open') }
+    this._onSettingsClose = (e) => { e.preventDefault(); e.stopPropagation(); settings.classList.remove('open') }
+    this._onSensitivity = () => {
+      this._lookScale = Number(sensitivity.value)
+      sensitivityValue.textContent = this._lookScale.toFixed(2)
+    }
+    this._onHandedness = (e) => {
+      e.preventDefault(); e.stopPropagation()
+      this._leftHanded = !this._leftHanded
+      ui.classList.toggle('left-handed', this._leftHanded)
+      handedButton.textContent = this._leftHanded ? '右手操作に切り替え' : '左手操作に切り替え'
+    }
 
     // 意図しないスクロール・拡大・長押しメニューを防ぐ
     this._stop = (e) => e.preventDefault()
@@ -191,6 +227,10 @@ export class Input {
     this.canvas.addEventListener('pointerdown', this._onTouchDown)
     jump.addEventListener('pointerdown', this._onJumpDown)
     dash.addEventListener('pointerdown', this._onDashDown)
+    settingsButton.addEventListener('pointerdown', this._onSettingsClick)
+    closeSettings.addEventListener('pointerdown', this._onSettingsClose)
+    sensitivity.addEventListener('input', this._onSensitivity)
+    handedButton.addEventListener('pointerdown', this._onHandedness)
     window.addEventListener('pointermove', this._onTouchMove)
     window.addEventListener('pointerup', this._onTouchEnd)
     window.addEventListener('pointercancel', this._onTouchEnd)
@@ -326,6 +366,10 @@ export class Input {
       this.canvas.removeEventListener('pointerdown', this._onTouchDown)
       this._ui.jump.removeEventListener('pointerdown', this._onJumpDown)
       this._ui.dash.removeEventListener('pointerdown', this._onDashDown)
+      this._ui.settingsButton.removeEventListener('pointerdown', this._onSettingsClick)
+      this._ui.closeSettings.removeEventListener('pointerdown', this._onSettingsClose)
+      this._ui.sensitivity.removeEventListener('input', this._onSensitivity)
+      this._ui.handedButton.removeEventListener('pointerdown', this._onHandedness)
       window.removeEventListener('pointermove', this._onTouchMove)
       window.removeEventListener('pointerup', this._onTouchEnd)
       window.removeEventListener('pointercancel', this._onTouchEnd)
