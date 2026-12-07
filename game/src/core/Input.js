@@ -46,6 +46,8 @@ export class Input {
     this._lookOut = { x: 0, y: 0 }
     this._dragging = false
     this._jump = false
+    this._climbPressed = false
+    this._climbId = null
     this._reset = false
 
     // タッチの状態(pointerId で指を区別する)
@@ -144,6 +146,7 @@ export class Input {
     base.appendChild(knob)
     const jump = this._makeEl('touch-btn touch-jump', 'ジャンプ')
     const dash = this._makeEl('touch-btn touch-dash', 'ダッシュ')
+    const climb = this._makeEl('touch-btn touch-climb', '壁登り')
     const settingsButton = this._makeEl('touch-settings-button', '操作設定')
     settingsButton.setAttribute('role', 'button')
     settingsButton.tabIndex = 0
@@ -187,13 +190,13 @@ export class Input {
     settingsCard.append(settingsTitle, sensitivityLabel, sensitivityValue, sensitivity, sizeLabel, sizeValue, sizeSlider, opacityLabel, opacityValue, opacitySlider, handedButton, closeSettings)
     settings.appendChild(settingsCard)
     for (const b of [jump, dash, settingsButton, handedButton, closeSettings]) b.setAttribute('aria-label', b.textContent)
-    ui.append(base, dash, jump, settingsButton, settings)
+    ui.append(base, dash, jump, climb, settingsButton, settings)
     ui.style.setProperty('--control-scale', String(this._controlSize / 100))
     ui.style.setProperty('--control-opacity', String(this._controlOpacity / 100))
     ui.classList.toggle('left-handed', this._leftHanded)
     handedButton.textContent = this._leftHanded ? '右手操作に切り替え' : '左手操作に切り替え'
     uiParent.appendChild(ui)
-    this._ui = { root: ui, base, knob, jump, dash, settingsButton, settings, sensitivity, sensitivityValue, sizeSlider, sizeValue, opacitySlider, opacityValue, handedButton, closeSettings }
+    this._ui = { root: ui, base, knob, jump, dash, climb, settingsButton, settings, sensitivity, sensitivityValue, sizeSlider, sizeValue, opacitySlider, opacityValue, handedButton, closeSettings }
 
     const isTouchPointer = (e) => e.pointerType !== 'mouse' || this.forceTouch
     const s = this._stick
@@ -230,6 +233,7 @@ export class Input {
       if (e.pointerId === s.id) this._endStick()
       if (e.pointerId === l.id) l.id = null
       if (e.pointerId === this._jumpId) { this._jumpId = null; jump.classList.remove('down') }
+      if (e.pointerId === this._climbId) { this._climbId = null; this._climbPressed = false; climb.classList.remove('down') }
       if (e.pointerId === this._dashId) {
         this._dashId = null
         dash.classList.remove('down')
@@ -246,6 +250,13 @@ export class Input {
       try { jump.setPointerCapture(e.pointerId) } catch (_) {}
       jump.classList.add('down')
       this._jump = true
+    }
+    this._onClimbDown = (e) => {
+      e.preventDefault(); e.stopPropagation()
+      this._climbId = e.pointerId
+      this._climbPressed = true
+      try { climb.setPointerCapture(e.pointerId) } catch (_) {}
+      climb.classList.add('down')
     }
     this._onDashDown = (e) => {
       e.preventDefault(); e.stopPropagation()
@@ -291,6 +302,7 @@ export class Input {
     this.canvas.addEventListener('pointerdown', this._onTouchDown)
     jump.addEventListener('pointerdown', this._onJumpDown)
     dash.addEventListener('pointerdown', this._onDashDown)
+    climb.addEventListener('pointerdown', this._onClimbDown)
     settingsButton.addEventListener('pointerdown', this._onSettingsClick)
     closeSettings.addEventListener('pointerdown', this._onSettingsClose)
     sensitivity.addEventListener('input', this._onSensitivity)
@@ -371,7 +383,10 @@ export class Input {
     this._dashId = null
     this._dashPressed = false
     this._dashLatched = false
+    this._climbPressed = false
+    this._climbId = null
     this._ui.jump.classList.remove('down')
+    this._ui.climb.classList.remove('down')
   }
 
   // ---------------- 毎フレーム ----------------
@@ -405,6 +420,7 @@ export class Input {
     this.move.y = y
 
     this.dashHeld = k.has('ShiftLeft') || k.has('ShiftRight') || this._dashPressed || this._dashLatched
+    this.climbHeld = k.has('KeyE') || this._climbPressed
     if (this._ui) {
       const on = this._dashPressed || this._dashLatched
       if (on !== this._dashOn) {
@@ -443,6 +459,7 @@ export class Input {
       this.canvas.removeEventListener('pointerdown', this._onTouchDown)
       this._ui.jump.removeEventListener('pointerdown', this._onJumpDown)
       this._ui.dash.removeEventListener('pointerdown', this._onDashDown)
+      this._ui.climb.removeEventListener('pointerdown', this._onClimbDown)
       this._ui.settingsButton.removeEventListener('pointerdown', this._onSettingsClick)
       this._ui.closeSettings.removeEventListener('pointerdown', this._onSettingsClose)
       this._ui.sensitivity.removeEventListener('input', this._onSensitivity)
