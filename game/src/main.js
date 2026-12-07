@@ -101,6 +101,7 @@ try {
       toggleView._held = false
     }
 
+    stage.update(dt)
     player.update(dt, input, cameraYaw())
     if (viewMode === 'fps') player.yaw = viewYaw + Math.PI
     if (viewMode === 'tps' && followCam) {
