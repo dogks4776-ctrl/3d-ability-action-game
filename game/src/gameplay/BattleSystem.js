@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { InventorySystem } from './InventorySystem.js'
 import { EquipmentSystem } from './EquipmentSystem.js'
+import { SkillSystem } from './SkillSystem.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const mat = (color, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
@@ -33,6 +34,7 @@ export class BattleSystem {
     this.floorCleared = false
     this.inventory = new InventorySystem({ container })
     this.equipment = new EquipmentSystem({ container })
+    this.skills = new SkillSystem({ container })
     this._buildHUD()
     this._spawnEnemy(new THREE.Vector3(0, 0, -11))
     this._spawnEnemy(new THREE.Vector3(7, 0, -16))
@@ -159,7 +161,7 @@ export class BattleSystem {
     this.attackCooldown = 0.34
     this.comboStep = this.comboTimer > 0 ? (this.comboStep % 3) + 1 : 1
     this.comboTimer = 0.82
-    const comboDamage = [38, 46, 62][this.comboStep - 1] * this.equipment.attackMultiplier
+    const comboDamage = [38, 46, 62][this.comboStep - 1] * this.equipment.attackMultiplier * this.skills.attackMultiplier
     const forward = new THREE.Vector3(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw))
     let hits = 0
     for (const enemy of this.enemies) {
@@ -219,7 +221,7 @@ export class BattleSystem {
     this.scene.add(mesh)
     const light = new THREE.PointLight(0xff722d, 4, 7)
     mesh.add(light)
-    this.projectiles.push({ mesh, direction, speed: 24, life: 2.2, damage: 55 * this.equipment.attackMultiplier })
+    this.projectiles.push({ mesh, direction, speed: 24, life: 2.2, damage: 55 * this.equipment.attackMultiplier * this.skills.magicMultiplier })
     this._burst(this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff8b42, 0.55)
     this._say('ファイアボール！')
     this._updateBars()
@@ -365,7 +367,7 @@ export class BattleSystem {
         this.scene.add(shock)
         this.effects.push({ mesh: shock, life: 0.65, max: 0.65, kind: 'slash' })
         if (distance < 6.2) {
-          this.hp = Math.max(0, this.hp - Math.max(1, Math.round(22 * this.equipment.damageTakenMultiplier)))
+          this.hp = Math.max(0, this.hp - Math.max(1, Math.round(22 * this.equipment.damageTakenMultiplier * this.skills.damageTakenMultiplier)))
           this._updateBars()
           this._say('守護者の衝撃波を受けた！')
           if (this.hp <= 0) {
@@ -398,6 +400,7 @@ export class BattleSystem {
     while (this.xp >= this.xpToNext) {
       this.xp -= this.xpToNext
       this.level += 1
+      this.skills.addPoints(1)
       this.xpToNext = Math.floor(100 * Math.pow(this.level, 1.35))
       this.maxHp += 12
       this.maxMana += 8
@@ -406,7 +409,7 @@ export class BattleSystem {
       leveled = true
     }
     this._updateProgress()
-    if (leveled) this._say(`レベルアップ！ Lv.${this.level}`)
+    if (leveled) this._say(`レベルアップ！ Lv.${this.level} / スキルポイント +${this.skills.skillPoints}`)
   }
 
   _updateProgress() {
@@ -533,6 +536,7 @@ export class BattleSystem {
     this.hud?.remove()
     this.inventory?.dispose()
     this.equipment?.dispose()
+    this.skills?.dispose()
     for (const enemy of this.enemies) this.scene.remove(enemy.root)
     if (this.boss) this.scene.remove(this.boss.root)
     for (const p of this.projectiles) this.scene.remove(p.mesh)
