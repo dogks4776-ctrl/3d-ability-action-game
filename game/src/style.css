@@ -358,3 +358,8 @@ body {
 @keyframes hit-confirm-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-25deg)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.35) rotate(8deg)}100%{opacity:.88;transform:translate(-50%,-50%) scale(1) rotate(0)}}
 .battle-combo.show{animation:combo-impact .22s cubic-bezier(.15,.8,.25,1)}
 @keyframes combo-impact{0%{filter:brightness(1);transform:translateY(8px) scale(.82)}55%{filter:brightness(1.65);transform:translateY(-2px) scale(1.1)}100%{filter:brightness(1);transform:translateY(0) scale(1)}}
+
+
+/* Consumable item action buttons */
+.inventory-use{margin-top:8px;min-height:32px;padding:5px 14px;border:1px solid #9fd6ff88;border-radius:9px;background:linear-gradient(135deg,#315d7a,#20364d);color:#eff8ff;font:700 12px inherit;touch-action:manipulation}
+.inventory-use:active{transform:scale(.96);filter:brightness(1.25)}
