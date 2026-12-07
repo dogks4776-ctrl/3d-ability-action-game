@@ -171,9 +171,13 @@ export class Input {
       const y = e.clientY - rect.top
       const onStickSide = this._leftHanded ? x >= rect.width / 2 : x < rect.width / 2
       if (onStickSide) {
-        if (s.id === null) this._startStick(e.pointerId, x, y, rect)
+        if (s.id === null) {
+          this._startStick(e.pointerId, x, y, rect)
+          try { this.canvas.setPointerCapture(e.pointerId) } catch (_) {}
+        }
       } else if (this.mouseLook && l.id === null) {
         l.id = e.pointerId; l.x = e.clientX; l.y = e.clientY
+        try { this.canvas.setPointerCapture(e.pointerId) } catch (_) {}
       }
     }
     this._onTouchMove = (e) => {
@@ -191,20 +195,26 @@ export class Input {
       if (e.pointerId === this._jumpId) { this._jumpId = null; jump.classList.remove('down') }
       if (e.pointerId === this._dashId) {
         this._dashId = null
+        dash.classList.remove('down')
         if (DASH_BUTTON_MODE === 'hold') this._dashPressed = false
       }
+      // Release capture only for the finger that ended; other fingers keep their own control.
+      try { if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId) } catch (_) {}
     }
 
     // ボタン
     this._onJumpDown = (e) => {
       e.preventDefault(); e.stopPropagation()
       this._jumpId = e.pointerId
+      try { jump.setPointerCapture(e.pointerId) } catch (_) {}
       jump.classList.add('down')
       this._jump = true
     }
     this._onDashDown = (e) => {
       e.preventDefault(); e.stopPropagation()
       this._dashId = e.pointerId
+      try { dash.setPointerCapture(e.pointerId) } catch (_) {}
+      dash.classList.add('down')
       if (DASH_BUTTON_MODE === 'hold') this._dashPressed = true
       else this._dashLatched = !this._dashLatched
     }
