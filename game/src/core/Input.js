@@ -147,16 +147,36 @@ export class Input {
     sensitivity.value = String(this._lookScale)
     sensitivity.className = 'touch-sensitivity'
     sensitivity.setAttribute('aria-label', 'カメラ感度')
+    const sizeLabel = this._makeEl('touch-sensitivity-label', '操作ボタンの大きさ')
+    const sizeValue = this._makeEl('touch-sensitivity-value', '100%')
+    const sizeSlider = document.createElement('input')
+    sizeSlider.type = 'range'
+    sizeSlider.min = '80'
+    sizeSlider.max = '125'
+    sizeSlider.step = '5'
+    sizeSlider.value = '100'
+    sizeSlider.className = 'touch-sensitivity'
+    sizeSlider.setAttribute('aria-label', '操作ボタンの大きさ')
+    const opacityLabel = this._makeEl('touch-sensitivity-label', '操作パネルの透明度')
+    const opacityValue = this._makeEl('touch-sensitivity-value', '78%')
+    const opacitySlider = document.createElement('input')
+    opacitySlider.type = 'range'
+    opacitySlider.min = '35'
+    opacitySlider.max = '100'
+    opacitySlider.step = '5'
+    opacitySlider.value = '78'
+    opacitySlider.className = 'touch-sensitivity'
+    opacitySlider.setAttribute('aria-label', '操作パネルの透明度')
     const handedButton = this._makeEl('touch-handed-button', '左手操作に切り替え')
     handedButton.setAttribute('role', 'button')
     const closeSettings = this._makeEl('touch-settings-close', '閉じる')
     closeSettings.setAttribute('role', 'button')
-    settingsCard.append(settingsTitle, sensitivityLabel, sensitivityValue, sensitivity, handedButton, closeSettings)
+    settingsCard.append(settingsTitle, sensitivityLabel, sensitivityValue, sensitivity, sizeLabel, sizeValue, sizeSlider, opacityLabel, opacityValue, opacitySlider, handedButton, closeSettings)
     settings.appendChild(settingsCard)
     for (const b of [jump, dash, settingsButton, handedButton, closeSettings]) b.setAttribute('aria-label', b.textContent)
     ui.append(base, dash, jump, settingsButton, settings)
     uiParent.appendChild(ui)
-    this._ui = { root: ui, base, knob, jump, dash, settingsButton, settings, sensitivity, sensitivityValue, handedButton, closeSettings }
+    this._ui = { root: ui, base, knob, jump, dash, settingsButton, settings, sensitivity, sensitivityValue, sizeSlider, sizeValue, opacitySlider, opacityValue, handedButton, closeSettings }
 
     const isTouchPointer = (e) => e.pointerType !== 'mouse' || this.forceTouch
     const s = this._stick
@@ -224,6 +244,16 @@ export class Input {
       this._lookScale = Number(sensitivity.value)
       sensitivityValue.textContent = this._lookScale.toFixed(2)
     }
+    this._onSize = () => {
+      const scale = Number(sizeSlider.value) / 100
+      ui.style.setProperty('--control-scale', String(scale))
+      sizeValue.textContent = sizeSlider.value + '%'
+    }
+    this._onOpacity = () => {
+      const opacity = Number(opacitySlider.value) / 100
+      ui.style.setProperty('--control-opacity', String(opacity))
+      opacityValue.textContent = opacitySlider.value + '%'
+    }
     this._onHandedness = (e) => {
       e.preventDefault(); e.stopPropagation()
       this._leftHanded = !this._leftHanded
@@ -241,6 +271,8 @@ export class Input {
     settingsButton.addEventListener('pointerdown', this._onSettingsClick)
     closeSettings.addEventListener('pointerdown', this._onSettingsClose)
     sensitivity.addEventListener('input', this._onSensitivity)
+    sizeSlider.addEventListener('input', this._onSize)
+    opacitySlider.addEventListener('input', this._onOpacity)
     handedButton.addEventListener('pointerdown', this._onHandedness)
     window.addEventListener('pointermove', this._onTouchMove)
     window.addEventListener('pointerup', this._onTouchEnd)
@@ -380,6 +412,8 @@ export class Input {
       this._ui.settingsButton.removeEventListener('pointerdown', this._onSettingsClick)
       this._ui.closeSettings.removeEventListener('pointerdown', this._onSettingsClose)
       this._ui.sensitivity.removeEventListener('input', this._onSensitivity)
+      this._ui.sizeSlider.removeEventListener('input', this._onSize)
+      this._ui.opacitySlider.removeEventListener('input', this._onOpacity)
       this._ui.handedButton.removeEventListener('pointerdown', this._onHandedness)
       window.removeEventListener('pointermove', this._onTouchMove)
       window.removeEventListener('pointerup', this._onTouchEnd)
