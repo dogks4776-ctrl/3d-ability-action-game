@@ -142,8 +142,7 @@ export class Player {
       this.vy = Math.min(this.vy, 3.6)
       this.grounded = false
     } else if (this.wallRunning) {
-      // Wall-running does not cancel gravity: the character gradually drops while sprinting along the wall.
-      this.vy = Math.max(this.vy, -8.5)
+      // No gravity override here: wall-running keeps the exact same downward acceleration.
       this.grounded = false
     }
 
