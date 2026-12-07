@@ -3,6 +3,7 @@ import { InventorySystem } from './InventorySystem.js'
 import { EquipmentSystem } from './EquipmentSystem.js'
 import { SkillSystem } from './SkillSystem.js'
 import { SaveSystem } from './SaveSystem.js'
+import { QuestSystem } from './QuestSystem.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const mat = (color, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
@@ -39,6 +40,14 @@ export class BattleSystem {
     this.inventory = new InventorySystem({ container, onUse: (name) => this.useItem(name), onChange: saveAfterChange })
     this.equipment = new EquipmentSystem({ container, onChange: saveAfterChange })
     this.skills = new SkillSystem({ container, onChange: saveAfterChange })
+    this.quests = new QuestSystem({
+      container,
+      onChange: saveAfterChange,
+      onClaim: ({ gold, xp, title }) => {
+        this._grantRewards(xp, gold)
+        this._say('依頼達成：' + title + '！報酬を獲得')
+      },
+    })
     const saved = this.saveSystem.load()
     if (saved) {
       this.level = Math.max(1, Math.floor(Number(saved.level) || 1))
@@ -52,6 +61,7 @@ export class BattleSystem {
       this.inventory.load(saved.inventory)
       this.equipment.load(saved.equipment)
       this.skills.load(saved.skills)
+      this.quests.load(saved.quests)
     }
     this._buildHUD()
     this._updateBars()
@@ -190,7 +200,7 @@ export class BattleSystem {
       level: this.level, xp: this.xp, xpToNext: this.xpToNext, gold: this.gold,
       hp: this.hp, maxHp: this.maxHp, mana: this.mana, maxMana: this.maxMana,
       inventory: this.inventory?.getSaveData(), equipment: this.equipment?.getSaveData(),
-      skills: this.skills?.getSaveData(),
+      skills: this.skills?.getSaveData(), quests: this.quests?.getSaveData(),
     })
   }
 
@@ -286,6 +296,7 @@ export class BattleSystem {
     const light = new THREE.PointLight(0xff722d, 4, 7)
     mesh.add(light)
     this.projectiles.push({ mesh, direction, speed: 24, life: 2.2, damage: 55 * this.equipment.attackMultiplier * this.skills.magicMultiplier, trailClock: 0 })
+    this.quests.advance('apprentice')
     this._burst(this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff8b42, 0.55)
     this._say('ファイアボール！')
     this._updateBars()
@@ -312,6 +323,7 @@ export class BattleSystem {
       this._say('魔物を撃破！')
       this._grantRewards(25, 5)
       this.inventory.addDrop('enemy')
+      this.quests.advance('slayer')
       if (this.enemies.every((e) => !e.alive)) {
         this._say('1Fの守護者が目覚めた…！')
         this._spawnBoss()
@@ -401,6 +413,7 @@ export class BattleSystem {
       this.floorCleared = true
       this._grantRewards(250, 100)
       this.inventory.addDrop('boss')
+      this.quests.advance('guardian')
       this.hud.querySelector('.clear-xp').textContent = '+250'
       this.hud.querySelector('.clear-gold').textContent = '+100 G'
       this.clearOverlay.classList.add('show')
@@ -685,6 +698,7 @@ export class BattleSystem {
     this.inventory?.dispose()
     this.equipment?.dispose()
     this.skills?.dispose()
+    this.quests?.dispose()
     for (const enemy of this.enemies) this.scene.remove(enemy.root)
     if (this.boss) this.scene.remove(this.boss.root)
     for (const p of this.projectiles) this.scene.remove(p.mesh)
