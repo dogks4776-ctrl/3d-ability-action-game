@@ -350,3 +350,11 @@ body {
   .battle-action{min-width:calc(clamp(68px,8.5vmin,84px) * var(--control-scale));min-height:calc(clamp(68px,8.5vmin,84px) * var(--control-scale));opacity:var(--control-opacity)}
   .touch-ui.left-handed .touch-dash{left:calc(var(--edge-l) + var(--btn) * 1.2 * var(--control-scale) + 14px)}
 }
+
+
+/* Combat impact: bright hit confirm and crisp particle-ring feedback */
+.hit-confirm{position:absolute;left:50%;top:50%;z-index:6;color:#fff0b4;font-size:28px;font-weight:900;line-height:1;text-shadow:0 0 8px #fff,0 0 22px #ffc66d;opacity:0;transform:translate(-50%,-50%) scale(.45) rotate(-25deg);pointer-events:none}
+.hit-confirm.show{animation:hit-confirm-pop .19s cubic-bezier(.15,.8,.25,1) both}
+@keyframes hit-confirm-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-25deg)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.35) rotate(8deg)}100%{opacity:.88;transform:translate(-50%,-50%) scale(1) rotate(0)}}
+.battle-combo.show{animation:combo-impact .22s cubic-bezier(.15,.8,.25,1)}
+@keyframes combo-impact{0%{filter:brightness(1);transform:translateY(8px) scale(.82)}55%{filter:brightness(1.65);transform:translateY(-2px) scale(1.1)}100%{filter:brightness(1);transform:translateY(0) scale(1)}}
