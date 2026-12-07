@@ -169,7 +169,8 @@ export class Input {
       const rect = this.canvas.getBoundingClientRect()
       const x = e.clientX - rect.left
       const y = e.clientY - rect.top
-      if (x < rect.width / 2) {
+      const onStickSide = this._leftHanded ? x >= rect.width / 2 : x < rect.width / 2
+      if (onStickSide) {
         if (s.id === null) this._startStick(e.pointerId, x, y, rect)
       } else if (this.mouseLook && l.id === null) {
         l.id = e.pointerId; l.x = e.clientX; l.y = e.clientY
