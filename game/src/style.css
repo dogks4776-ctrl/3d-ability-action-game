@@ -363,3 +363,27 @@ body {
 /* Consumable item action buttons */
 .inventory-use{margin-top:8px;min-height:32px;padding:5px 14px;border:1px solid #9fd6ff88;border-radius:9px;background:linear-gradient(135deg,#315d7a,#20364d);color:#eff8ff;font:700 12px inherit;touch-action:manipulation}
 .inventory-use:active{transform:scale(.96);filter:brightness(1.25)}
+
+
+/* Quest board: compact fantasy contract panel */
+.quest-toggle{position:absolute;right:max(18px,env(safe-area-inset-right));top:calc(max(18px,env(safe-area-inset-top)) + 262px);z-index:9;pointer-events:auto;padding:9px 15px;border:1px solid #d4b77b99;border-radius:10px;background:linear-gradient(135deg,#392b1eec,#171a28ee);color:#ffe4ae;font:700 12px inherit;letter-spacing:.04em;touch-action:manipulation}
+.quest-toggle:active{transform:scale(.96);filter:brightness(1.25)}
+.quest-panel{position:absolute;inset:0;z-index:16;display:grid;place-items:center;padding:16px;background:#060914d9;backdrop-filter:blur(11px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s}
+.quest-panel.open{opacity:1;visibility:visible;pointer-events:auto}
+.quest-card{width:min(560px,calc(100vw - 28px));max-height:min(82vh,720px);overflow:auto;padding:22px;border:1px solid #bfa16c88;border-radius:19px;background:linear-gradient(145deg,#292a36,#111724 72%);box-shadow:0 24px 90px #000c;color:#f4f0e7}
+.quest-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid #c7ae7955;color:#f6dba4;letter-spacing:.1em;font-size:13px}
+.quest-head button,.quest-entry button{min-height:36px;padding:7px 12px;border:1px solid #bca47488;border-radius:9px;background:#303344;color:#f8e7c5;font:700 12px inherit;touch-action:manipulation}
+.quest-list{display:grid;gap:12px;margin-top:14px}
+.quest-entry{padding:14px;border:1px solid #8792a633;border-radius:13px;background:#101827cc}
+.quest-entry.ready{border-color:#d9b66caa;background:linear-gradient(110deg,#483a2355,#121a29)}
+.quest-entry.claimed{opacity:.62}
+.quest-entry>b{color:#f4e3bf;font-size:14px}
+.quest-entry p{margin:5px 0 10px;color:#bdc8d8;font-size:12px}
+.quest-track{height:7px;overflow:hidden;border-radius:9px;background:#050a13}
+.quest-track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#65b8dc,#e6c47b);transition:width .2s}
+.quest-footer{display:flex;justify-content:space-between;gap:10px;margin:8px 0;color:#dce7f2;font-size:11px}
+.quest-footer small{color:#e5c88f}
+.quest-entry button{width:100%;margin-top:6px}
+.quest-entry button:disabled{opacity:.55;filter:saturate(.5)}
+.quest-note{margin:14px 0 0;color:#9eacbf;font-size:11px;text-align:center}
+@media(max-width:600px){.quest-toggle{top:calc(max(18px,env(safe-area-inset-top)) + 258px);padding:8px 11px}.quest-card{padding:16px}.quest-entry{padding:11px}}
