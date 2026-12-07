@@ -17,8 +17,8 @@
 const MAX_LOOK_DELTA = 250 // ブラウザの不具合による急な飛びを抑える(1回の動きの上限・px)
 const clampDelta = (v) => Math.max(-MAX_LOOK_DELTA, Math.min(MAX_LOOK_DELTA, v || 0))
 
-const TOUCH_LOOK_SCALE = 2.2 // 指1pxの動きを、マウス何px分の視点移動にするか(指のほうが動かせる範囲が狭いため)
-const STICK_DEADZONE = 0.12 // スティックのこれ以下の傾きは無視する
+const TOUCH_LOOK_SCALE = 1.85 // 指1pxの動きを、マウス何px分の視点移動にするか(指のほうが動かせる範囲が狭いため)
+const STICK_DEADZONE = 0.08 // スティックのこれ以下の傾きは無視する
 // ダッシュボタンの動き: 'toggle' = 押すたびに入/切(スティックを離すと自動で切)、'hold' = 押している間だけ
 const DASH_BUTTON_MODE = 'toggle'
 
