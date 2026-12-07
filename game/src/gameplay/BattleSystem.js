@@ -192,7 +192,7 @@ export class BattleSystem {
     root.traverse((o) => {
       if (o.isMesh && o.material?.emissive) emissiveMaterials.push({ material: o.material, color: o.material.emissive.getHex(), intensity: o.material.emissiveIntensity })
     })
-    this.enemies.push({ root, torso, arms, healthGroup, healthFill, emissiveMaterials, hitFlash: 0, hitReact: 0, knockback: new THREE.Vector3(), stun: 0, hp: 100, maxHp: 100, hitCooldown: 0, attackClock: 0, phase: Math.random() * 6, alive: true })
+    this.enemies.push({ root, torso, arms, healthGroup, healthFill, emissiveMaterials, hitFlash: 0, hitReact: 0, knockback: new THREE.Vector3(), stun: 0, hp: 100, maxHp: 100, hitCooldown: 0, attackClock: 0, attackPhase: 'idle', phase: Math.random() * 6, alive: true })
   }
 
   _saveProgress() {
@@ -390,7 +390,7 @@ export class BattleSystem {
     crown.rotation.x = Math.PI / 2
     root.add(crown)
     this.scene.add(root)
-    this.boss = { root, body, arms, hp: 900, maxHp: 900, attackClock: 0, attackPhase: 'approach', windup: 0, hitFlash: 0, alive: true }
+    this.boss = { root, body, arms, hp: 900, maxHp: 900, attackClock: 0, attackPhase: 'approach', windup: 0, hitFlash: 0, hitReact: 0, alive: true }
     this.bossStatus.classList.add('show')
     this.bossFill.style.width = '100%'
     this._burst(root.position.clone().add(new THREE.Vector3(0, 2.5, 0)), 0x73ddff, 3.2)
@@ -413,6 +413,7 @@ export class BattleSystem {
     }
     this._confirmHit()
     boss.hitFlash = 0.13
+    boss.hitReact = 0.32
     boss.body.material.emissive.setHex(0x8b301c)
     boss.body.material.emissiveIntensity = 1.8
     this.bossFill.style.width = (boss.hp / boss.maxHp * 100) + '%'
@@ -437,6 +438,7 @@ export class BattleSystem {
     const boss = this.boss
     if (!boss?.alive) return
     boss.attackClock += dt
+    boss.hitReact = Math.max(0, (boss.hitReact || 0) - dt)
     boss.hitFlash = Math.max(0, boss.hitFlash - dt)
     if (boss.hitFlash <= 0) {
       boss.body.material.emissive.setHex(boss.enraged ? 0x5a160d : 0x000000)
@@ -458,12 +460,18 @@ export class BattleSystem {
     } else if (boss.attackPhase === 'windup') {
       const windupTime = boss.enraged ? 0.62 : 0.85
       const lift = Math.min(1, boss.attackClock / windupTime)
-      boss.arms[0].rotation.x = -lift * 1.25
-      boss.arms[1].rotation.x = -lift * 1.25
+      boss.body.rotation.x = -lift * 0.16
+      boss.body.position.y = 3.05 + lift * 0.24
+      boss.arms[0].rotation.x = -lift * 1.45
+      boss.arms[1].rotation.x = -lift * 1.45
+      boss.arms[0].rotation.z = -lift * 0.12
+      boss.arms[1].rotation.z = lift * 0.12
       if (boss.attackClock >= windupTime) {
         boss.attackPhase = 'slam'
         boss.attackClock = 0
-        boss.arms.forEach((arm) => { arm.rotation.x = 0.45 })
+        boss.body.rotation.x = 0.24
+        boss.body.position.y = 2.82
+        boss.arms.forEach((arm) => { arm.rotation.x = 0.72 })
         const shockRadius = boss.enraged ? 3.1 : 2.2
         const shock = new THREE.Mesh(new THREE.TorusGeometry(shockRadius, 0.14, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.95 }))
         shock.rotation.x = Math.PI / 2
@@ -482,7 +490,18 @@ export class BattleSystem {
     } else if (boss.attackPhase === 'slam' && boss.attackClock > 1.25) {
       boss.attackPhase = 'approach'
       boss.attackClock = 0
-      boss.arms.forEach((arm) => { arm.rotation.x = 0 })
+      boss.arms.forEach((arm) => { arm.rotation.x = 0; arm.rotation.z = 0 })
+      boss.body.rotation.x = 0
+      boss.body.position.y = 3.05
+    }
+    if (boss.hitReact > 0) {
+      const recoil = Math.sin((boss.hitReact / 0.32) * Math.PI)
+      boss.body.rotation.z = Math.sin(this.elapsed * 38) * 0.055 * recoil
+      boss.body.rotation.x -= 0.22 * recoil
+      boss.arms[0].rotation.x -= 0.38 * recoil
+      boss.arms[1].rotation.x -= 0.38 * recoil
+    } else {
+      boss.body.rotation.z *= 0.72
     }
     boss.root.position.y = Math.sin(this.elapsed * 1.8) * 0.045
   }
@@ -613,14 +632,27 @@ export class BattleSystem {
         enemy.root.position.x += dx / Math.max(distance, 0.001) * speed * dt
         enemy.root.position.z += dz / Math.max(distance, 0.001) * speed * dt
         enemy.root.rotation.y = Math.atan2(dx, dz)
-      } else if (enemy.attackClock > 1.15 && enemy.hitCooldown <= 0 && this.respawnInvulnerability <= 0) {
+      } else if (enemy.attackPhase === 'idle' && enemy.attackClock > 1.05 && enemy.hitCooldown <= 0) {
+        enemy.attackPhase = 'windup'
         enemy.attackClock = 0
-        enemy.hitCooldown = 0.8
-        this.player.playHit?.()
-        this.hp = Math.max(0, this.hp - Math.max(1, Math.round(8 * this.equipment.damageTakenMultiplier)))
-        this._updateBars()
-        this._say('攻撃を受けた！')
-        if (this.hp <= 0) this._handleDefeat()
+      }
+      if (enemy.attackPhase === 'windup' && enemy.attackClock >= 0.34) {
+        enemy.attackPhase = 'strike'
+        enemy.attackClock = 0
+        enemy.hitCooldown = 0.85
+        if (distance < 2.35 && this.respawnInvulnerability <= 0) {
+          this.player.playHit?.()
+          this.hp = Math.max(0, this.hp - Math.max(1, Math.round(8 * this.equipment.damageTakenMultiplier)))
+          this._updateBars()
+          this._say('攻撃を受けた！')
+          if (this.hp <= 0) this._handleDefeat()
+        }
+      } else if (enemy.attackPhase === 'strike' && enemy.attackClock >= 0.18) {
+        enemy.attackPhase = 'recovery'
+        enemy.attackClock = 0
+      } else if (enemy.attackPhase === 'recovery' && enemy.attackClock >= 0.42) {
+        enemy.attackPhase = 'idle'
+        enemy.attackClock = 0
       }
       const walkWave = moving ? Math.sin(this.elapsed * 10 + enemy.phase) : Math.sin(this.elapsed * 2 + enemy.phase) * 0.12
       enemy.root.position.y = Math.sin(this.elapsed * 2.2 + enemy.phase) * 0.035
@@ -635,10 +667,20 @@ export class BattleSystem {
         enemy.arms[1].rotation.x -= 0.72 * recoil
         enemy.root.position.y += 0.06 * recoil
       }
-      if (!moving && enemy.attackClock < 0.22) {
-        const strike = Math.sin((enemy.attackClock / 0.22) * Math.PI)
-        enemy.arms[0].rotation.x -= strike * 0.95
-        enemy.arms[1].rotation.x -= strike * 0.95
+      if (enemy.attackPhase === 'windup') {
+        const wind = Math.min(1, enemy.attackClock / 0.34)
+        enemy.torso.rotation.x -= wind * 0.22
+        enemy.arms[0].rotation.x -= wind * 1.15
+        enemy.arms[1].rotation.x -= wind * 0.72
+      } else if (enemy.attackPhase === 'strike') {
+        const snap = Math.sin(Math.min(1, enemy.attackClock / 0.18) * Math.PI)
+        enemy.torso.rotation.x += 0.24 * snap
+        enemy.arms[0].rotation.x += 1.35 * (1 - Math.min(1, enemy.attackClock / 0.18))
+        enemy.arms[1].rotation.x += 0.45 * snap
+      } else if (enemy.attackPhase === 'recovery') {
+        const settle = Math.max(0, 1 - enemy.attackClock / 0.42)
+        enemy.torso.rotation.x -= settle * 0.12
+        enemy.arms[0].rotation.x -= settle * 0.25
       }
       enemy.healthGroup.quaternion.copy(this.player.object.quaternion)
     }
